@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#09090B" />
+  <rect x="2" y="2" width="60" height="60" rx="12" stroke="#10B981" stroke-opacity="0.35" stroke-width="1.5" />
+  <!-- Spartan Plume / Crest -->
+  <path
+    d="M32 8C24.5 8 18.5 13 17.2 19.8L22 21C23.5 16.5 27.4 13.5 32 13.5C36.6 13.5 40.5 16.5 42 21L46.8 19.8C45.5 13 39.5 8 32 8Z"
+    fill="#F59E0B"
+  />
+  <!-- Helmet Dome & Cheek Guards -->
+  <path
+    d="M32 16C23.7 16 17 22.5 17 30.8V42.5L25.5 53L29.2 49.5V35.5L23.2 31.8L24.8 28.4L32 32.5L39.2 28.4L40.8 31.8L34.8 35.5V49.5L38.5 53L47 42.5V30.8C47 22.5 40.3 16 32 16Z"
+    fill="#10B981"
+  />
+  <!-- Nasal Guard -->
+  <path d="M30.2 25H33.8L33.2 44H30.8L30.2 25Z" fill="#09090B" />
+</svg>
