@@ -1,0 +1,719 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
+import { AccountsPage } from '@/features/accounts/AccountsPage'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { CheckInPage } from '@/features/checkin/CheckInPage'
+import { OverviewPage } from '@/features/overview/OverviewPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
+import { InvoiceDialog, buildPrintableInvoiceHtml } from '@/features/store/InvoiceDialog'
+import { StorePage } from '@/features/store/StorePage'
+import { MemberDetailPage } from '@/features/warriors/MemberDetailPage'
+import { WarriorsPage } from '@/features/warriors/WarriorsPage'
+import { DEFAULT_STAFF_PERMISSIONS, hasPermission, type StaffPermissionKey } from '@/lib/domain/permissions'
+import type {
+  AttendanceRow,
+  GymExpenseRow,
+  GymSettingsRow,
+  GymStoreItemRow,
+  MemberRow,
+  MembershipPlanRow,
+  PaymentRecordRow,
+  ProfileRow,
+  TrainerRow,
+} from '@/types/database'
+import type { ShopSaleWithItems } from '@/services/storeService'
+
+const today = new Date().toISOString().slice(0, 10)
+const plusDays = (days: number) => {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+const mockSettings: GymSettingsRow = {
+  id: '00000000-0000-0000-0000-000000000001',
+  gym_name: 'WARRIOR FIT',
+  tagline: 'Train. Track. Grow.',
+  logo_path: null,
+  currency_code: 'INR',
+  currency_symbol: '₹',
+  address: 'Spartan Complex',
+  phone: '+919800000000',
+  email: 'desk@warriorfit.gym',
+  invoice_footer: 'Thank you!',
+  allow_expired_checkin: false,
+  brand_motif: 'spartan-emerald',
+  staff_permissions: {
+    ...DEFAULT_STAFF_PERMISSIONS,
+  },
+  updated_at: new Date().toISOString(),
+}
+
+const mockAdminProfile: ProfileRow = {
+  id: 'admin-1',
+  username: 'admin',
+  full_name: 'Admin User',
+  email: 'admin@warriorfit.gym',
+  role: 'admin',
+  phone_number: null,
+  avatar_url: null,
+  is_active: true,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+}
+
+const mockStaffProfile: ProfileRow = {
+  id: 'staff-1',
+  username: 'frontdesk1',
+  full_name: 'Front Desk Staff',
+  email: 'frontdesk1@staff.warriorfit.local',
+  role: 'staff',
+  phone_number: null,
+  avatar_url: null,
+  is_active: true,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+}
+
+const mockPlans: MembershipPlanRow[] = [
+  {
+    id: 'plan-1',
+    name: 'Quarterly Warrior',
+    duration_months: 3,
+    default_fee: 4000,
+    description: '3 month plan',
+    features: ['Floor Access'],
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+]
+
+const mockTrainers: TrainerRow[] = [
+  {
+    id: 'tr-1',
+    name: 'Vikram Rathore',
+    phone_number: '+919800010101',
+    specialty: 'Strength',
+    shift_timing: 'Morning',
+    monthly_salary: 25000,
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+]
+
+const mockMembers: MemberRow[] = [
+  {
+    id: 'm-1',
+    member_code: 'WF-101',
+    full_name: 'Aarav Sharma',
+    phone_number: '+919811110101',
+    email: 'aarav@example.com',
+    photo_path: null,
+    blood_group: 'O+',
+    gender: 'Male',
+    age: 27,
+    height_cm: 175,
+    weight_kg: 72,
+    batch_timing: 'Morning',
+    trainer_id: 'tr-1',
+    locker_number: 'L-04',
+    emergency_contact: 'Rajesh',
+    notes: 'Strength training',
+    membership_plan_id: 'plan-1',
+    start_date: plusDays(-30),
+    end_date: plusDays(60),
+    total_fee: 4000,
+    paid_amount: 4000,
+    payment_method: 'UPI',
+    is_active: true,
+    is_frozen: false,
+    freeze_start_date: null,
+    freeze_end_date: null,
+    frozen_days_requested: 0,
+    freeze_reason: null,
+    total_frozen_days: 0,
+    archived_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'm-2',
+    member_code: 'WF-102',
+    full_name: 'Priya Nair',
+    phone_number: '+919811110102',
+    email: null,
+    photo_path: null,
+    blood_group: 'A+',
+    gender: 'Female',
+    age: 25,
+    height_cm: 164,
+    weight_kg: 58,
+    batch_timing: 'Evening',
+    trainer_id: null,
+    locker_number: null,
+    emergency_contact: null,
+    notes: null,
+    membership_plan_id: 'plan-1',
+    start_date: plusDays(-87),
+    end_date: plusDays(3),
+    total_fee: 4000,
+    paid_amount: 2500,
+    payment_method: 'Cash',
+    is_active: true,
+    is_frozen: false,
+    freeze_start_date: null,
+    freeze_end_date: null,
+    frozen_days_requested: 0,
+    freeze_reason: null,
+    total_frozen_days: 0,
+    archived_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'm-3',
+    member_code: 'WF-103',
+    full_name: 'Siddharth Joshi',
+    phone_number: '+919811110103',
+    email: null,
+    photo_path: null,
+    blood_group: 'B-',
+    gender: 'Male',
+    age: 32,
+    height_cm: 178,
+    weight_kg: 80,
+    batch_timing: 'Morning',
+    trainer_id: 'tr-1',
+    locker_number: null,
+    emergency_contact: null,
+    notes: null,
+    membership_plan_id: 'plan-1',
+    start_date: plusDays(-20),
+    end_date: plusDays(80),
+    total_fee: 4000,
+    paid_amount: 4000,
+    payment_method: 'UPI',
+    is_active: true,
+    is_frozen: true,
+    freeze_start_date: plusDays(-2),
+    freeze_end_date: plusDays(12),
+    frozen_days_requested: 15,
+    freeze_reason: 'Out of Station',
+    total_frozen_days: 15,
+    archived_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+]
+
+const mockAttendance: AttendanceRow[] = [
+  {
+    id: 'att-1',
+    member_id: 'm-1',
+    check_in_time: `${today}T07:15:00.000Z`,
+    date_string: today,
+    shift: 'Morning',
+    created_at: `${today}T07:15:00.000Z`,
+  },
+]
+
+const mockPayments: PaymentRecordRow[] = [
+  {
+    id: 'pay-1',
+    member_id: 'm-1',
+    amount: 4000,
+    payment_date: `${today}T06:30:00.000Z`,
+    payment_method: 'UPI',
+    receipt_number: 'RCP-1001',
+    notes: 'Full payment',
+    idempotency_key: null,
+    created_at: `${today}T06:30:00.000Z`,
+  },
+  {
+    id: 'pay-2',
+    member_id: 'm-2',
+    amount: 2500,
+    payment_date: `${today}T08:00:00.000Z`,
+    payment_method: 'Cash',
+    receipt_number: 'RCP-1002',
+    notes: 'Partial',
+    idempotency_key: null,
+    created_at: `${today}T08:00:00.000Z`,
+  },
+]
+
+const mockExpenses: GymExpenseRow[] = [
+  {
+    id: 'exp-1',
+    title: 'Monthly Rent',
+    category: 'Rent',
+    amount: 3000,
+    expense_date: today,
+    notes: 'Current month',
+    created_at: `${today}T09:00:00.000Z`,
+    updated_at: `${today}T09:00:00.000Z`,
+  },
+]
+
+const mockStoreItems: GymStoreItemRow[] = [
+  {
+    id: 'item-1',
+    sku: 'WF-SKU-101',
+    name: 'Spartan Whey Isolate',
+    category: 'Supplements',
+    cost_price: 3000,
+    selling_price: 4500,
+    stock_quantity: 10,
+    unit: 'Tub',
+    low_stock_threshold: 4,
+    is_archived: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'item-2',
+    sku: 'WF-SKU-102',
+    name: 'Creatine Jar',
+    category: 'Supplements',
+    cost_price: 600,
+    selling_price: 1000,
+    stock_quantity: 2,
+    unit: 'Jar',
+    low_stock_threshold: 5,
+    is_archived: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'item-3',
+    sku: 'WF-SKU-103',
+    name: 'Training Tee',
+    category: 'Apparel',
+    cost_price: 350,
+    selling_price: 799,
+    stock_quantity: 0,
+    unit: 'Piece',
+    low_stock_threshold: 3,
+    is_archived: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+]
+
+const mockSales: ShopSaleWithItems[] = [
+  {
+    id: 'sale-1',
+    invoice_number: 'INV-1001',
+    member_id: 'm-1',
+    customer_name: 'Aarav Sharma',
+    customer_phone: '+919811110101',
+    payment_method: 'UPI',
+    total_amount: 4500,
+    total_cost: 3000,
+    total_profit: 1500,
+    notes: null,
+    sale_date: `${today}T10:00:00.000Z`,
+    status: 'completed',
+    idempotency_key: null,
+    voided_at: null,
+    void_reason: null,
+    created_at: `${today}T10:00:00.000Z`,
+    updated_at: `${today}T10:00:00.000Z`,
+    items: [
+      {
+        id: 'si-1',
+        sale_id: 'sale-1',
+        item_id: 'item-1',
+        item_name_snapshot: 'Spartan Whey Isolate',
+        item_sku_snapshot: 'WF-SKU-101',
+        category_snapshot: 'Supplements',
+        quantity: 1,
+        unit_cost_price: 3000,
+        unit_selling_price: 4500,
+        line_total: 4500,
+        line_profit: 1500,
+        created_at: `${today}T10:00:00.000Z`,
+      },
+    ],
+  },
+]
+
+const mockHooks = vi.hoisted(() => ({
+  state: 'ready' as 'ready' | 'loading' | 'error',
+  role: 'admin' as 'admin' | 'staff',
+  staffDetailsAllowed: true,
+}))
+
+vi.mock('@/hooks/useWarriorData', () => {
+  const mk = <T,>(data: T) => {
+    if (mockHooks.state === 'loading') {
+      return { data: undefined, isLoading: true, isError: false, error: null, refetch: vi.fn() }
+    }
+    if (mockHooks.state === 'error') {
+      return {
+        data: undefined,
+        isLoading: false,
+        isError: true,
+        error: new Error('Simulated DB error'),
+        refetch: vi.fn(),
+      }
+    }
+    return { data, isLoading: false, isError: false, error: null, refetch: vi.fn() }
+  }
+
+  return {
+    QUERY_KEYS: {
+      gymSettings: ['gym_settings'],
+      plans: ['membership_plans'],
+      trainers: ['trainers'],
+      members: () => ['members'],
+      member: (id: string) => ['member', id],
+      attendanceByDate: () => ['attendance'],
+      allAttendance: ['attendance', 'all'],
+      memberAttendance: () => ['attendance', 'member'],
+      payments: () => ['payment_records'],
+      expenses: ['gym_expenses'],
+      storeItems: () => ['store_items'],
+      shopSales: ['shop_sales'],
+      notifications: ['notifications'],
+    },
+    useGymSettingsQuery: () =>
+      mk({
+        ...mockSettings,
+        staff_permissions: {
+          ...mockSettings.staff_permissions,
+          can_view_member_details: mockHooks.staffDetailsAllowed,
+        },
+      }),
+    useStaffProfilesQuery: () => mk([mockAdminProfile, mockStaffProfile]),
+    usePermissions: () => {
+      const profile = mockHooks.role === 'admin' ? mockAdminProfile : mockStaffProfile
+      const effectiveSettings = {
+        ...mockSettings,
+        staff_permissions: {
+          ...mockSettings.staff_permissions,
+          can_view_member_details: mockHooks.staffDetailsAllowed,
+        },
+      }
+      return {
+        isAdmin: profile.role === 'admin',
+        profile,
+        settings: effectiveSettings,
+        can: (key: StaffPermissionKey) => hasPermission(profile, effectiveSettings, key),
+      }
+    },
+    useMembershipPlansQuery: () => mk(mockPlans),
+    useTrainersQuery: () => mk(mockTrainers),
+    useMembersQuery: () => mk(mockMembers),
+    useMemberDetailQuery: (id: string) =>
+      mk(mockMembers.find((m) => m.id === id) ?? null),
+    useAttendanceByDateQuery: () => mk(mockAttendance),
+    useAllAttendanceQuery: () => mk(mockAttendance),
+    useMemberAttendanceQuery: () => mk(mockAttendance),
+    usePaymentRecordsQuery: (memberId?: string) =>
+      mk(memberId ? mockPayments.filter((p) => p.member_id === memberId) : mockPayments),
+    useExpensesQuery: () => mk(mockExpenses),
+    useStoreItemsQuery: () => mk(mockStoreItems),
+    useShopSalesQuery: () => mk(mockSales),
+    useNotificationsQuery: () => mk([]),
+    useRealtimeAndOfflineSync: vi.fn(),
+  }
+})
+
+vi.mock('@/lib/sync', () => ({
+  listSyncOperations: vi.fn().mockResolvedValue([]),
+  processSyncQueue: vi.fn().mockResolvedValue({ synced: 0, conflicts: 0, failed: 0 }),
+  discardSyncOperation: vi.fn(),
+  refreshPendingSyncCount: vi.fn(),
+}))
+
+vi.mock('@/services/settingsService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/settingsService')>()
+  return {
+    ...actual,
+    getGymLogoUrl: vi.fn().mockResolvedValue(null),
+  }
+})
+
+vi.mock('@/services/membersService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/membersService')>()
+  return {
+    ...actual,
+    getMemberPhotoSignedUrl: vi.fn().mockResolvedValue(null),
+  }
+})
+
+beforeAll(() => {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+})
+
+afterEach(() => {
+  mockHooks.state = 'ready'
+  mockHooks.role = 'admin'
+  mockHooks.staffDetailsAllowed = true
+  cleanup()
+})
+
+function renderWithProviders(ui: React.ReactElement, initialEntries = ['/']) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <TooltipProvider>
+        <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('WARRIOR FIT UI integration across all pages', () => {
+  it('validates username login form inputs before submission', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<LoginPage />, ['/login'])
+
+    await user.type(screen.getByLabelText(/username/i), 'ab')
+    await user.type(screen.getByLabelText(/^password$/i), '123')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(await screen.findByText(/at least 3 characters/i)).toBeInTheDocument()
+    expect(screen.getByText(/at least 6 characters/i)).toBeInTheDocument()
+  })
+
+  it('renders Overview KPIs, Expiring Soon, Today Workouts, plus Loading and Error states', () => {
+    renderWithProviders(<OverviewPage />)
+    expect(screen.getByText('WARRIOR FIT')).toBeInTheDocument()
+    expect(screen.getByText('Active Members')).toBeInTheDocument()
+    expect(screen.getAllByText('Expiring Soon').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Today's Check-Ins/i)).toBeInTheDocument()
+    expect(screen.getByText('Pending Dues')).toBeInTheDocument()
+    expect(screen.getByText('Priya Nair')).toBeInTheDocument()
+    expect(screen.getByText('Aarav Sharma')).toBeInTheDocument()
+    cleanup()
+
+    mockHooks.state = 'loading'
+    renderWithProviders(<OverviewPage />)
+    expect(screen.getByLabelText('Loading data')).toBeInTheDocument()
+    cleanup()
+
+    mockHooks.state = 'error'
+    renderWithProviders(<OverviewPage />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Simulated DB error')
+  })
+
+  it('filters Warriors by search, status pills, blood group, and resets empty state', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+
+    expect(screen.getByText('Aarav Sharma')).toBeInTheDocument()
+    expect(screen.getByText('Priya Nair')).toBeInTheDocument()
+    expect(screen.getByText('Siddharth Joshi')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^Frozen\s*1$/i }))
+    expect(screen.getByText('Siddharth Joshi')).toBeInTheDocument()
+    expect(screen.queryByText('Aarav Sharma')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/search warriors/i), 'NonExistentName')
+    expect(screen.getByText(/no matching warriors/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /reset filters/i }))
+    expect(screen.getByText('Aarav Sharma')).toBeInTheDocument()
+  })
+
+  it('renders Member Detail profile, BMI, Smart Assistant & hides mobile bottom nav on /warriors/:memberId', () => {
+    renderWithProviders(
+      <>
+        <Routes>
+          <Route path="/warriors" element={<WarriorsPage />} />
+          <Route path="/warriors/:memberId" element={<MemberDetailPage />} />
+        </Routes>
+        <MobileBottomNav />
+      </>,
+      ['/warriors/m-1'],
+    )
+
+    expect(screen.getByText('Aarav Sharma')).toBeInTheDocument()
+    expect(screen.getAllByText(/23.5/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/6-Meal Diet Guide/i)).toBeInTheDocument()
+    expect(screen.getByText(/7-Day Workout Split/i)).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: /mobile navigation/i })).not.toBeInTheDocument()
+    cleanup()
+
+    renderWithProviders(<MobileBottomNav />, ['/warriors'])
+    expect(screen.getByRole('navigation', { name: /mobile navigation/i })).toBeInTheDocument()
+  })
+
+  it('renders Check-In Station shift stats, duplicate check-in state & frozen block', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CheckInPage />, ['/check-in'])
+
+    expect(screen.getByText('Morning')).toBeInTheDocument()
+    expect(screen.getByText('Afternoon')).toBeInTheDocument()
+    expect(screen.getByText('Evening')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /checked in/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /^Frozen$/i })).toBeDisabled()
+
+    await user.click(screen.getByRole('tab', { name: /attendance history/i }))
+    expect(await screen.findByText(/attendance log/i)).toBeInTheDocument()
+  })
+
+  it('renders Accounts Consolidated P&L and all 4 financial tabs', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<AccountsPage />, ['/accounts'])
+
+    expect(screen.getByText('Consolidated P&L')).toBeInTheDocument()
+    expect(screen.getAllByText('₹6,500').length).toBeGreaterThan(0) // Gym fees 4000 + 2500
+    expect(screen.getAllByText('₹5,000').length).toBeGreaterThan(0) // Net P&L: 6500 + 1500 - 3000
+
+    await user.click(screen.getByRole('tab', { name: /fees/i }))
+    expect(await screen.findByText('RCP-1001')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /expenses/i }))
+    expect(await screen.findByText('Monthly Rent')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /store sales/i }))
+    expect(await screen.findByText('INV-1001')).toBeInTheDocument()
+  })
+
+  it('renders Store Pro Shop KPIs, Stock badges, Invoices, Monthly Report & Broadcast tabs', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<StorePage />, ['/store'])
+
+    expect(screen.getByText('Spartan Whey Isolate')).toBeInTheDocument()
+    expect(screen.getByText('Low Stock')).toBeInTheDocument()
+    expect(screen.getByText('Out of Stock')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /sales & invoices/i }))
+    expect(await screen.findByText('INV-1001')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /monthly report/i }))
+    expect(await screen.findByText('Product Sales Breakdown')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /broadcast/i }))
+    expect(await screen.findByText(/Pro Shop & Gym Broadcast/i)).toBeInTheDocument()
+  })
+
+  it('defaults Store POS Sell/Bill checkout to Existing Warrior', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<StorePage />, ['/store'])
+
+    const sellButtons = screen.getAllByRole('button', { name: /sell \/ bill/i })
+    await user.click(sellButtons[0])
+
+    expect(await screen.findByText('Pro Shop POS Checkout')).toBeInTheDocument()
+    expect(screen.getByText('Select Warrior')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /walk-in customer/i }))
+    expect(screen.getByLabelText(/customer name/i)).toHaveValue('Walk-In Customer')
+  })
+
+  it('builds a properly structured printable bill layout without false GST claims', () => {
+    const html = buildPrintableInvoiceHtml(mockSales[0], mockSettings)
+    expect(html).toContain('@page')
+    expect(html).toContain('@media print')
+    expect(html).toContain('Pro Shop Bill / Invoice')
+    expect(html).toContain('INV-1001')
+    expect(html).toContain('Aarav Sharma')
+    expect(html).toContain('Spartan Whey Isolate')
+    expect(html).toContain('Grand Total')
+    expect(html).not.toContain('GST')
+
+    renderWithProviders(
+      <InvoiceDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        sale={mockSales[0]}
+        gymSettings={mockSettings}
+      />,
+    )
+    expect(screen.getByRole('button', { name: /print bill/i })).toBeInTheDocument()
+    expect(screen.getByText('Billed To')).toBeInTheDocument()
+  })
+
+  it('renders Settings Plans, Trainers, Staff & Access toggles, Gym Info & Backup tabs for Admin', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<SettingsPage />, ['/settings'])
+
+    expect(screen.getByText('Quarterly Warrior')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /trainers/i }))
+    expect(await screen.findByText('Vikram Rathore')).toBeInTheDocument()
+    expect(screen.getByText(/2 assigned warriors/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /staff & access/i }))
+    expect(await screen.findByText(/Staff Visibility & Privilege Toggles/i)).toBeInTheDocument()
+    expect(screen.getByText('@frontdesk1')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /gym info/i }))
+    expect(await screen.findByLabelText(/gym name/i)).toHaveValue('WARRIOR FIT')
+
+    await user.click(screen.getByRole('tab', { name: /backup & sync/i }))
+    expect(await screen.findByText(/7-section backup & export/i)).toBeInTheDocument()
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /save backup to device/i })).toBeEnabled()
+    })
+  })
+
+  it('hides profit/revenue KPIs in Store and restricts admin Settings for Staff', () => {
+    mockHooks.role = 'staff'
+    renderWithProviders(<StorePage />, ['/store'])
+    expect(screen.getByText('Spartan Whey Isolate')).toBeInTheDocument()
+    expect(screen.queryByText('Net Shop Profit')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sales Turnover')).not.toBeInTheDocument()
+    cleanup()
+
+    renderWithProviders(<SettingsPage />, ['/settings'])
+    expect(screen.getByText('Staff Account')).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /staff & access/i })).not.toBeInTheDocument()
+  })
+
+  it('hides member phone numbers and Call/WhatsApp/SMS actions when Show Member Details is off for Staff', () => {
+    mockHooks.role = 'staff'
+    mockHooks.staffDetailsAllowed = false
+
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+    expect(screen.getByText('Aarav Sharma')).toBeInTheDocument()
+    expect(screen.queryByText(/\+919811110101/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /call aarav sharma/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /whatsapp aarav sharma/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /sms aarav sharma/i })).not.toBeInTheDocument()
+    cleanup()
+
+    renderWithProviders(
+      <InvoiceDialog
+        open={true}
+        onOpenChange={vi.fn()}
+        sale={mockSales[0]}
+        gymSettings={mockSettings}
+      />,
+    )
+    expect(screen.queryByText('+919811110101')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /whatsapp/i })).not.toBeInTheDocument()
+  })
+})

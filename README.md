@@ -1,32 +1,24 @@
-# React + TypeScript + Vite
+# WARRIOR FIT — Train. Track. Grow.
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Commercial Gym Management & Pro Shop POS Web Application.
 
-Currently, two official plugins are available:
+## Repository Structure
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- `frontend/` — React + Vite + TypeScript + Tailwind CSS + shadcn/ui PWA application
+- `supabase/` — Supabase CLI configuration, PostgreSQL migrations, RLS/Storage policies, transactional RPCs, and seed data
 
-## React Compiler
+## Getting Started
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Configure `frontend/.env` (see `frontend/.env.example`) with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+
+## Verification Commands (inside `frontend/`)
+
+- `npm test` — Run unit tests (Vitest)
+- `npm run lint` — Run linter (`oxlint`)
+- `npm run build` — Type-check (`tsc -b`) and build production bundle + PWA service worker
