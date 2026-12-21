@@ -269,7 +269,7 @@ export function CheckInPage() {
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search warrior by name, WF-ID, phone, or blood group..."
+              placeholder="Search warrior, WF-ID, phone, or blood..."
               aria-label="Search members for check-in"
               className="pl-9 pr-9"
             />
@@ -306,8 +306,8 @@ export function CheckInPage() {
                 const isExpiredAllowedWarning = summary.status === 'Expired' && allowExpiredCheckin
 
                 return (
-                  <Card key={member.id} className="border-border/80">
-                    <CardContent className="p-3.5 flex items-center justify-between gap-3">
+                  <Card key={member.id} className="border-border/80 min-w-0 overflow-hidden">
+                    <CardContent className="p-3.5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div
                         role="button"
                         tabIndex={0}
@@ -318,16 +318,18 @@ export function CheckInPage() {
                             navigate(`/warriors/${member.id}`)
                           }
                         }}
-                        className="flex items-center gap-3 min-w-0 cursor-pointer"
+                        className="flex items-center gap-3 min-w-0 flex-1 cursor-pointer"
                       >
                         <MemberAvatar
                           fullName={member.full_name}
                           photoPath={member.photo_path}
                           className="h-10 w-10"
                         />
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-1.5">
-                            <p className="font-semibold text-sm truncate">{member.full_name}</p>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-semibold text-sm truncate max-w-full">
+                              {member.full_name}
+                            </p>
                             <StatusBadge status={summary.status} />
                           </div>
                           <p className="text-xs font-mono text-muted-foreground">
@@ -360,7 +362,7 @@ export function CheckInPage() {
                           checkingInId === member.id
                         }
                         onClick={() => void handleOneTapCheckIn(member.id, member.full_name)}
-                        className="shrink-0"
+                        className="w-full sm:w-auto shrink-0"
                       >
                         <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
                         {alreadyChecked

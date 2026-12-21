@@ -56,6 +56,7 @@ export interface ProfileRow {
   phone_number: string | null
   avatar_url: string | null
   is_active: boolean
+  created_by_admin_id?: string | null
   created_at: string
   updated_at: string
 }

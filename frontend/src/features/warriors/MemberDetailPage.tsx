@@ -272,7 +272,7 @@ export function MemberDetailPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Membership & Progress */}
         <Card className="border-border/80 lg:col-span-2">
-          <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+          <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
             <div>
               <CardTitle className="text-base">Membership Information</CardTitle>
               <CardDescription className="text-xs">

@@ -122,6 +122,7 @@ Deno.serve(async (req) => {
             phone_number: phoneNumber,
             role: 'staff',
             is_active: true,
+            created_by_admin_id: caller.id,
           },
           { onConflict: 'id' },
         )

@@ -266,7 +266,7 @@ export function OverviewPage() {
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') navigate('/warriors?status=Active')
           }}
-          className="cursor-pointer rounded-2xl border-emerald-200/80 bg-emerald-50/90 hover:border-emerald-400 dark:border-emerald-500/25 dark:bg-emerald-950/35 transition-all shadow-xs"
+          className="group cursor-pointer rounded-2xl border-emerald-200/80 bg-emerald-50/90 hover:border-emerald-400 dark:border-emerald-500/25 dark:bg-emerald-950/35 transition-all shadow-xs"
         >
           <CardContent className="p-4 flex flex-col justify-between gap-2">
             <div className="flex items-center gap-3">
@@ -282,7 +282,7 @@ export function OverviewPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center justify-end text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <div className="flex items-center justify-end text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150">
               View <ArrowRight className="ml-1 h-3 w-3" />
             </div>
           </CardContent>
@@ -295,7 +295,7 @@ export function OverviewPage() {
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') navigate('/warriors?status=Expiring%20Soon')
           }}
-          className="cursor-pointer rounded-2xl border-amber-200/80 bg-amber-50/90 hover:border-amber-400 dark:border-amber-500/25 dark:bg-amber-950/35 transition-all shadow-xs"
+          className="group cursor-pointer rounded-2xl border-amber-200/80 bg-amber-50/90 hover:border-amber-400 dark:border-amber-500/25 dark:bg-amber-950/35 transition-all shadow-xs"
         >
           <CardContent className="p-4 flex flex-col justify-between gap-2">
             <div className="flex items-center gap-3">
@@ -311,7 +311,7 @@ export function OverviewPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center justify-end text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+            <div className="flex items-center justify-end text-[11px] font-semibold text-amber-700 dark:text-amber-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150">
               View <ArrowRight className="ml-1 h-3 w-3" />
             </div>
           </CardContent>
@@ -324,7 +324,7 @@ export function OverviewPage() {
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') navigate('/check-in')
           }}
-          className="cursor-pointer rounded-2xl border-sky-200/80 bg-sky-50/90 hover:border-sky-400 dark:border-sky-500/25 dark:bg-sky-950/35 transition-all shadow-xs"
+          className="group cursor-pointer rounded-2xl border-sky-200/80 bg-sky-50/90 hover:border-sky-400 dark:border-sky-500/25 dark:bg-sky-950/35 transition-all shadow-xs"
         >
           <CardContent className="p-4 flex flex-col justify-between gap-2">
             <div className="flex items-center gap-3">
@@ -340,7 +340,7 @@ export function OverviewPage() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center justify-end text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+            <div className="flex items-center justify-end text-[11px] font-semibold text-sky-700 dark:text-sky-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150">
               View <ArrowRight className="ml-1 h-3 w-3" />
             </div>
           </CardContent>
@@ -354,7 +354,7 @@ export function OverviewPage() {
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') navigate('/accounts?tab=dues')
             }}
-            className="cursor-pointer rounded-2xl border-rose-200/80 bg-rose-50/90 hover:border-rose-400 dark:border-rose-500/25 dark:bg-rose-950/35 transition-all shadow-xs"
+            className="group cursor-pointer rounded-2xl border-rose-200/80 bg-rose-50/90 hover:border-rose-400 dark:border-rose-500/25 dark:bg-rose-950/35 transition-all shadow-xs"
           >
             <CardContent className="p-4 flex flex-col justify-between gap-2">
               <div className="flex items-center gap-3">
@@ -370,7 +370,7 @@ export function OverviewPage() {
                   </p>
                 </div>
               </div>
-              <div className="flex items-center justify-end text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+              <div className="flex items-center justify-end text-[11px] font-semibold text-rose-600 dark:text-rose-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150">
                 View <ArrowRight className="ml-1 h-3 w-3" />
               </div>
             </CardContent>

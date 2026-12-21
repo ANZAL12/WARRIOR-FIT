@@ -218,7 +218,7 @@ export function CalendarPage() {
         {/* Monthly Interactive Grid */}
         <Card className="lg:col-span-8 border-border/80 rounded-2xl shadow-xs">
           <CardHeader className="pb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="icon"
@@ -228,7 +228,7 @@ export function CalendarPage() {
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <h2 className="text-base sm:text-lg font-bold min-w-[150px] text-center">
+              <h2 className="text-base sm:text-lg font-bold min-w-[120px] sm:min-w-[150px] text-center">
                 {format(currentMonth, 'MMMM yyyy')}
               </h2>
               <Button

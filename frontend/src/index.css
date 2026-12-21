@@ -131,6 +131,7 @@
   html,
   body {
     @apply bg-background text-foreground font-sans;
+    overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
   }
 
