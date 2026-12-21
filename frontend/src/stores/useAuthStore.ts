@@ -15,6 +15,8 @@ interface AuthState {
   signOut: () => Promise<void>
   sendPasswordReset: (email: string) => Promise<void>
   updatePassword: (newPassword: string) => Promise<void>
+  refreshProfile: () => Promise<ProfileRow | null>
+  applyRealtimeProfile: (nextProfile: ProfileRow | null, removed?: boolean) => Promise<void>
   clearError: () => void
 }
 
@@ -33,7 +35,7 @@ async function fetchUserProfile(userId: string): Promise<ProfileRow | null> {
 
 let authSubscriptionActive = false
 
-export const useAuthStore = create<AuthState>((set) => ({
+export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   session: null,
   profile: null,
@@ -228,6 +230,38 @@ export const useAuthStore = create<AuthState>((set) => ({
       const message = err instanceof Error ? err.message : 'Failed to update password'
       set({ isLoading: false, error: message })
       throw new Error(message)
+    }
+  },
+
+  applyRealtimeProfile: async (nextProfile, removed = false) => {
+    if (removed || !nextProfile || !nextProfile.is_active) {
+      if (isSupabaseConfigured) {
+        await supabase.auth.signOut().catch(() => undefined)
+      }
+      set({
+        user: null,
+        session: null,
+        profile: null,
+        isLoading: false,
+        isInitialized: true,
+        error: 'Your account access has been revoked or deactivated by an administrator.',
+      })
+      return
+    }
+    set({ profile: nextProfile })
+  },
+
+  refreshProfile: async () => {
+    const currentUser = get().user
+    if (!currentUser || !isSupabaseConfigured) {
+      return null
+    }
+    try {
+      const fresh = await fetchUserProfile(currentUser.id)
+      await get().applyRealtimeProfile(fresh, !fresh)
+      return fresh
+    } catch {
+      return get().profile
     }
   },
 

@@ -165,16 +165,6 @@ export function SettingsPage() {
     void loadSyncOps()
   }, [])
 
-  const assignedCountsByTrainer = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const m of members) {
-      if (!m.archived_at && m.trainer_id) {
-        counts.set(m.trainer_id, (counts.get(m.trainer_id) ?? 0) + 1)
-      }
-    }
-    return counts
-  }, [members])
-
   const openPlanDialog = (plan?: MembershipPlanRow) => {
     setEditingPlan(plan ?? null)
     setPlanName(plan?.name ?? '')
@@ -279,11 +269,8 @@ export function SettingsPage() {
     if (!deletingTrainer) return
     try {
       await deleteTrainerSafely(deletingTrainer.id)
-      toast.success(`Removed trainer ${deletingTrainer.name} (assigned members set to Self-Guided)`)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers }),
-        queryClient.invalidateQueries({ queryKey: ['members'] }),
-      ])
+      toast.success(`Removed trainer ${deletingTrainer.name}`)
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to delete trainer')
     } finally {
@@ -608,64 +595,58 @@ export function SettingsPage() {
             </Button>
           </div>
           <div className="grid gap-3 md:grid-cols-2">
-            {trainers.map((trainer) => {
-              const assignedCount = assignedCountsByTrainer.get(trainer.id) ?? 0
-              return (
-                <Card key={trainer.id} className="border-border/80">
-                  <CardContent className="p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="font-semibold text-sm">{trainer.name}</h3>
-                          <Badge variant={trainer.is_active ? 'secondary' : 'outline'}>
-                            {trainer.is_active ? 'Available' : 'Unavailable'}
-                          </Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {trainer.phone_number}
-                          {trainer.specialty ? ` • ${trainer.specialty}` : ''}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {trainer.shift_timing || 'Flexible'} &middot; Salary:{' '}
-                          {formatCurrency(Number(trainer.monthly_salary), currencySymbol)} &middot;{' '}
-                          <span className="font-medium text-foreground">
-                            {assignedCount} assigned warrior{assignedCount === 1 ? '' : 's'}
-                          </span>
-                        </p>
+            {trainers.map((trainer) => (
+              <Card key={trainer.id} className="border-border/80">
+                <CardContent className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-sm">{trainer.name}</h3>
+                        <Badge variant={trainer.is_active ? 'secondary' : 'outline'}>
+                          {trainer.is_active ? 'Available' : 'Unavailable'}
+                        </Badge>
                       </div>
-                      <Switch
-                        checked={trainer.is_active}
-                        aria-label={`Toggle ${trainer.name} availability`}
-                        onCheckedChange={async (checked) => {
-                          try {
-                            await toggleTrainerActive(trainer.id, checked)
-                            await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
-                            toast.success(`${trainer.name} marked ${checked ? 'available' : 'unavailable'}`)
-                          } catch (err) {
-                            toast.error(err instanceof Error ? err.message : 'Update failed')
-                          }
-                        }}
-                      />
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {trainer.phone_number}
+                        {trainer.specialty ? ` • ${trainer.specialty}` : ''}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {trainer.shift_timing || 'Flexible'} &middot; Salary:{' '}
+                        {formatCurrency(Number(trainer.monthly_salary), currencySymbol)}
+                      </p>
                     </div>
-                    <div className="flex justify-end gap-2 pt-1 border-t border-border/60">
-                      <Button size="sm" variant="outline" onClick={() => openTrainerDialog(trainer)}>
-                        <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-destructive"
-                        onClick={() => setDeletingTrainer(trainer)}
-                      >
-                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                        Delete
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
+                    <Switch
+                      checked={trainer.is_active}
+                      aria-label={`Toggle ${trainer.name} availability`}
+                      onCheckedChange={async (checked) => {
+                        try {
+                          await toggleTrainerActive(trainer.id, checked)
+                          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
+                          toast.success(`${trainer.name} marked ${checked ? 'available' : 'unavailable'}`)
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : 'Update failed')
+                        }
+                      }}
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1 border-t border-border/60">
+                    <Button size="sm" variant="outline" onClick={() => openTrainerDialog(trainer)}>
+                      <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="text-destructive"
+                      onClick={() => setDeletingTrainer(trainer)}
+                    >
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                      Delete
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
           </div>
         </TabsContent>
 
@@ -1111,7 +1092,7 @@ export function SettingsPage() {
           if (!open) setDeletingTrainer(null)
         }}
         title={`Delete trainer "${deletingTrainer?.name ?? ''}"?`}
-        description="Assigned warriors will automatically switch to Self-Guided without breaking member profiles."
+        description="This removes the trainer record from Settings."
         confirmLabel="Delete Trainer"
         destructive
         onConfirm={handleDeleteTrainer}

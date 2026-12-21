@@ -507,7 +507,7 @@ describe('WARRIOR FIT UI integration across all pages', () => {
 
   it('renders Overview KPIs, Expiring Soon, Today Workouts, plus Loading and Error states', () => {
     renderWithProviders(<OverviewPage />)
-    expect(screen.getByText('WARRIOR FIT')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /warrior fit/i })).toBeInTheDocument()
     expect(screen.getByText('Active Members')).toBeInTheDocument()
     expect(screen.getAllByText('Expiring Soon').length).toBeGreaterThan(0)
     expect(screen.getByText(/Today's Check-Ins/i)).toBeInTheDocument()
@@ -558,9 +558,9 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     )
 
     expect(screen.getByText('Aarav Sharma')).toBeInTheDocument()
-    expect(screen.getAllByText(/23.5/).length).toBeGreaterThan(0)
-    expect(screen.getByText(/6-Meal Diet Guide/i)).toBeInTheDocument()
-    expect(screen.getByText(/7-Day Workout Split/i)).toBeInTheDocument()
+    expect(screen.getByText('23.5')).toBeInTheDocument()
+    expect(screen.queryByText(/Smart Assistant Templates/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^Trainer:$/i)).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: /mobile navigation/i })).not.toBeInTheDocument()
     cleanup()
 
@@ -663,7 +663,7 @@ describe('WARRIOR FIT UI integration across all pages', () => {
 
     await user.click(screen.getByRole('tab', { name: /trainers/i }))
     expect(await screen.findByText('Vikram Rathore')).toBeInTheDocument()
-    expect(screen.getByText(/2 assigned warriors/i)).toBeInTheDocument()
+    expect(screen.queryByText(/assigned warrior/i)).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /staff & access/i }))
     expect(await screen.findByText(/Staff Visibility & Privilege Toggles/i)).toBeInTheDocument()

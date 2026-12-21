@@ -38,7 +38,6 @@ import {
   useMembershipPlansQuery,
   useMembersQuery,
   usePermissions,
-  useTrainersQuery,
 } from '@/hooks/useWarriorData'
 import {
   calculateMembershipStatus,
@@ -95,13 +94,11 @@ export function WarriorsPage() {
 
   const membersQuery = useMembersQuery(false)
   const plansQuery = useMembershipPlansQuery()
-  const trainersQuery = useTrainersQuery()
   const settingsQuery = useGymSettingsQuery()
   const { can } = usePermissions()
 
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data])
   const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data])
-  const trainers = useMemo(() => trainersQuery.data ?? [], [trainersQuery.data])
   const currencySymbol = settingsQuery.data?.currency_symbol ?? '₹'
   const gymName = settingsQuery.data?.gym_name ?? 'WARRIOR FIT'
 
@@ -159,7 +156,6 @@ export function WarriorsPage() {
           member.member_code,
           planName,
           member.blood_group,
-          member.batch_timing,
         ]
           .join(' ')
           .toLowerCase()
@@ -252,7 +248,7 @@ export function WarriorsPage() {
               setLocalSearch(e.target.value)
               if (globalSearchQuery) setGlobalSearchQuery('')
             }}
-            placeholder="Search by name, WF-ID, phone, plan, blood group, or batch..."
+            placeholder="Search by name, WF-ID, phone, plan, or blood group..."
             aria-label="Search warriors"
             className="pl-9 pr-9"
           />
@@ -397,9 +393,7 @@ export function WarriorsPage() {
                         </div>
                         <p className="text-xs font-mono text-muted-foreground">
                           {member.member_code}
-                          {canViewMemberDetails
-                            ? ` · ${member.phone_number}`
-                            : ` · ${member.batch_timing}`}
+                          {canViewMemberDetails ? ` · ${member.phone_number}` : ''}
                         </p>
                       </div>
                     </div>
@@ -478,7 +472,6 @@ export function WarriorsPage() {
         open={addOpen}
         onOpenChange={setAddOpen}
         plans={plans}
-        trainers={trainers}
         currencySymbol={currencySymbol}
         onSaved={async () => {
           await queryClient.invalidateQueries({ queryKey: ['members'] })

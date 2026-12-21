@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react'
-import { format, parseISO } from 'date-fns'
+import { format } from 'date-fns'
 import {
-  Activity,
-  AlertCircle,
   ArrowRight,
+  Calendar,
+  CheckCircle2,
+  ChevronRight,
   Clock,
   Dumbbell,
-  ScanLine,
+  Hourglass,
+  IndianRupee,
+  Plus,
+  QrCode,
   Settings,
-  UserPlus,
   Users,
-  Wallet,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -20,10 +22,8 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { LoadingState } from '@/components/shared/LoadingState'
 import { MemberAvatar } from '@/components/shared/MemberAvatar'
-import { StatusBadge } from '@/components/shared/StatusBadge'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { MemberFormDialog } from '@/features/warriors/MemberFormDialog'
 import {
   QUERY_KEYS,
@@ -32,7 +32,6 @@ import {
   useMembershipPlansQuery,
   useMembersQuery,
   usePermissions,
-  useTrainersQuery,
 } from '@/hooks/useWarriorData'
 import {
   calculateBalanceDue,
@@ -45,18 +44,16 @@ export function OverviewPage() {
   const queryClient = useQueryClient()
   const { can } = usePermissions()
   const [todayStr] = useState(() => format(new Date(), 'yyyy-MM-dd'))
-  const [todayFormatted] = useState(() => format(new Date(), 'EEEE, dd MMM yyyy'))
+  const [todayFormatted] = useState(() => format(new Date(), 'EEE, MMM dd, yyyy'))
   const [addMemberOpen, setAddMemberOpen] = useState(false)
 
   const membersQuery = useMembersQuery(false)
   const plansQuery = useMembershipPlansQuery()
-  const trainersQuery = useTrainersQuery()
   const todayAttendanceQuery = useAttendanceByDateQuery(todayStr)
   const settingsQuery = useGymSettingsQuery()
 
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data])
   const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data])
-  const trainers = useMemo(() => trainersQuery.data ?? [], [trainersQuery.data])
   const todayAttendance = useMemo(
     () => todayAttendanceQuery.data ?? [],
     [todayAttendanceQuery.data],
@@ -140,34 +137,119 @@ export function OverviewPage() {
     )
   }
 
+  const displayGymName = gymSettings?.gym_name ?? 'WARRIOR FIT'
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border/70">
-        <div className="flex items-center gap-3">
-          <SpartanMark className="h-9 w-9" />
-          <div>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">
-              {gymSettings?.gym_name ?? 'WARRIOR FIT'}
-            </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground">{todayFormatted}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => navigate('/settings')}>
-            <Settings className="mr-1.5 h-4 w-4" />
-            Settings
-          </Button>
-          {can('can_manage_members') && (
-            <Button size="sm" onClick={() => setAddMemberOpen(true)}>
-              <UserPlus className="mr-1.5 h-4 w-4" />
-              Add Member
+    <div className="space-y-4 sm:space-y-5">
+      {/* Desktop / Tablet Hero Banner */}
+      <div className="hidden sm:block relative overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+        <img
+          src="/images/hero-barbell.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-3/4 object-cover object-center opacity-35 dark:opacity-20"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-card via-card/95 to-transparent dark:from-card dark:via-card/90" />
+
+        <div className="relative z-10 flex flex-col justify-between gap-4 p-5 lg:p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <SpartanMark className="h-14 w-14" />
+              <div>
+                <h1 className="text-2xl lg:text-3xl font-extrabold italic tracking-tight text-foreground">
+                  {displayGymName === 'WARRIOR FIT' ? (
+                    <>
+                      WARRIOR <span className="text-brand-emerald">FIT</span>
+                    </>
+                  ) : (
+                    displayGymName
+                  )}
+                </h1>
+                <p className="text-xs sm:text-sm font-medium text-muted-foreground mt-0.5">
+                  Gym Management &amp; Pro Shop
+                </p>
+                <div className="mt-2 h-1 w-12 rounded-full bg-emerald-500" />
+              </div>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="rounded-xl bg-card/90 backdrop-blur-sm border-border/80 shadow-xs"
+              onClick={() => navigate('/settings')}
+            >
+              <Settings className="mr-1.5 h-3.5 w-3.5" />
+              Settings
             </Button>
-          )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-card/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-xs">
+              <Calendar className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>{todayFormatted}</span>
+            </div>
+
+            {can('can_manage_members') && (
+              <Button
+                size="sm"
+                className="h-10 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold px-4 shadow-sm"
+                onClick={() => setAddMemberOpen(true)}
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Add Member
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* 4 KPI Cards (each navigates with filter applied) */}
+      {/* Mobile Motivational Hero Card + Primary CTA */}
+      <div className="sm:hidden space-y-3">
+        <div className="relative overflow-hidden rounded-2xl bg-[#13181D] text-white shadow-sm min-h-[136px] flex flex-col justify-between p-4">
+          <img
+            src="/images/stronger-gym.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-65"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0E1317] via-[#0E1317]/80 to-transparent" />
+          <div className="relative z-10 pt-1">
+            <p className="text-xl font-extrabold italic leading-tight tracking-tight uppercase text-white">
+              Stronger
+            </p>
+            <p className="text-lg font-extrabold italic leading-tight tracking-tight uppercase text-emerald-400">
+              Than Yesterday
+            </p>
+          </div>
+          <div className="relative z-10 flex items-center justify-between gap-2 pt-3">
+            <div className="inline-flex items-center gap-1.5 rounded-lg bg-black/55 backdrop-blur-sm border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white">
+              <Calendar className="h-3 w-3 text-emerald-400" />
+              <span>{todayFormatted}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Settings"
+              className="h-7 w-7 rounded-lg bg-black/45 text-white hover:bg-black/65"
+              onClick={() => navigate('/settings')}
+            >
+              <Settings className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+
+        {can('can_manage_members') && (
+          <Button
+            className="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold shadow-sm"
+            onClick={() => setAddMemberOpen(true)}
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            Add Member
+          </Button>
+        )}
+      </div>
+
+      {/* 4 Pastel-Tinted KPI Cards (each navigates with filter applied) */}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Card
           role="button"
@@ -176,15 +258,24 @@ export function OverviewPage() {
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') navigate('/warriors?status=Active')
           }}
-          className="border-border/80 hover:border-emerald-500/40 cursor-pointer transition-colors"
+          className="cursor-pointer rounded-2xl border-emerald-200/80 bg-emerald-50/90 hover:border-emerald-400 dark:border-emerald-500/25 dark:bg-emerald-950/35 transition-all shadow-xs"
         >
-          <CardContent className="p-4 flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Active Members</p>
-              <p className="mt-1.5 text-2xl font-bold tabular-nums">{dashboardStats.activeCount}</p>
+          <CardContent className="p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <Users className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
+                  Active Members
+                </p>
+                <p className="text-2xl font-extrabold tabular-nums text-foreground">
+                  {dashboardStats.activeCount}
+                </p>
+              </div>
             </div>
-            <div className="rounded-lg bg-emerald-500/12 p-2 text-emerald-600 dark:text-emerald-400">
-              <Users className="h-4 w-4" />
+            <div className="flex items-center justify-end text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+              View <ArrowRight className="ml-1 h-3 w-3" />
             </div>
           </CardContent>
         </Card>
@@ -196,17 +287,24 @@ export function OverviewPage() {
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') navigate('/warriors?status=Expiring%20Soon')
           }}
-          className="border-border/80 hover:border-amber-500/40 cursor-pointer transition-colors"
+          className="cursor-pointer rounded-2xl border-amber-200/80 bg-amber-50/90 hover:border-amber-400 dark:border-amber-500/25 dark:bg-amber-950/35 transition-all shadow-xs"
         >
-          <CardContent className="p-4 flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Expiring Soon</p>
-              <p className="mt-1.5 text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
-                {dashboardStats.expiringSoonCount}
-              </p>
+          <CardContent className="p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <Hourglass className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
+                  Expiring Soon
+                </p>
+                <p className="text-2xl font-extrabold tabular-nums text-foreground">
+                  {dashboardStats.expiringSoonCount}
+                </p>
+              </div>
             </div>
-            <div className="rounded-lg bg-amber-500/15 p-2 text-amber-600 dark:text-amber-400">
-              <AlertCircle className="h-4 w-4" />
+            <div className="flex items-center justify-end text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+              View <ArrowRight className="ml-1 h-3 w-3" />
             </div>
           </CardContent>
         </Card>
@@ -218,17 +316,24 @@ export function OverviewPage() {
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') navigate('/check-in')
           }}
-          className="border-border/80 hover:border-cyan-500/40 cursor-pointer transition-colors"
+          className="cursor-pointer rounded-2xl border-sky-200/80 bg-sky-50/90 hover:border-sky-400 dark:border-sky-500/25 dark:bg-sky-950/35 transition-all shadow-xs"
         >
-          <CardContent className="p-4 flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">Today&apos;s Check-Ins</p>
-              <p className="mt-1.5 text-2xl font-bold tabular-nums text-brand-cyan">
-                {todayAttendance.length}
-              </p>
+          <CardContent className="p-4 flex flex-col justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
+                  Today&apos;s Check-Ins
+                </p>
+                <p className="text-2xl font-extrabold tabular-nums text-foreground">
+                  {todayAttendance.length}
+                </p>
+              </div>
             </div>
-            <div className="rounded-lg bg-cyan-500/12 p-2 text-cyan-600 dark:text-cyan-400">
-              <Activity className="h-4 w-4" />
+            <div className="flex items-center justify-end text-[11px] font-semibold text-sky-700 dark:text-sky-400">
+              View <ArrowRight className="ml-1 h-3 w-3" />
             </div>
           </CardContent>
         </Card>
@@ -241,17 +346,24 @@ export function OverviewPage() {
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') navigate('/accounts?tab=dues')
             }}
-            className="border-border/80 hover:border-amber-500/40 cursor-pointer transition-colors"
+            className="cursor-pointer rounded-2xl border-rose-200/80 bg-rose-50/90 hover:border-rose-400 dark:border-rose-500/25 dark:bg-rose-950/35 transition-all shadow-xs"
           >
-            <CardContent className="p-4 flex items-start justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">Pending Dues</p>
-                <p className="mt-1.5 text-2xl font-bold tabular-nums">
-                  {formatCurrency(dashboardStats.pendingDuesTotal, currencySymbol)}
-                </p>
+            <CardContent className="p-4 flex flex-col justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-500 dark:text-rose-400">
+                  <IndianRupee className="h-6 w-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
+                    Pending Dues
+                  </p>
+                  <p className="text-xl sm:text-2xl font-extrabold tabular-nums text-foreground truncate">
+                    {formatCurrency(dashboardStats.pendingDuesTotal, currencySymbol)}
+                  </p>
+                </div>
               </div>
-              <div className="rounded-lg bg-muted p-2 text-muted-foreground">
-                <Wallet className="h-4 w-4" />
+              <div className="flex items-center justify-end text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                View <ArrowRight className="ml-1 h-3 w-3" />
               </div>
             </CardContent>
           </Card>
@@ -259,49 +371,68 @@ export function OverviewPage() {
       </div>
 
       {/* Quick Shortcuts */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Button
-          variant="outline"
-          className="h-12 justify-between px-4"
+      <div className="grid gap-3 grid-cols-2">
+        <button
+          type="button"
           onClick={() => navigate('/check-in')}
+          className="group flex items-center justify-between rounded-2xl bg-[#0B3B2B] hover:bg-[#0D4734] text-white p-3.5 sm:px-5 sm:py-3.5 shadow-sm transition-colors text-left"
         >
-          <span className="flex items-center gap-2.5 font-medium">
-            <ScanLine className="h-4 w-4 text-brand-emerald" />
-            Check-In Station
+          <span className="flex items-center gap-3 min-w-0">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-400/25 text-emerald-300">
+              <QrCode className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold leading-tight truncate">
+                Check-In Station
+              </span>
+              <span className="block text-[11px] text-emerald-200/80 mt-0.5 truncate">
+                Scan &bull; Check In
+              </span>
+            </span>
           </span>
-          <ArrowRight className="h-4 w-4 text-muted-foreground" />
-        </Button>
-        <Button
-          variant="outline"
-          className="h-12 justify-between px-4"
+          <ChevronRight className="h-5 w-5 shrink-0 text-emerald-200 transition-transform group-hover:translate-x-0.5" />
+        </button>
+
+        <button
+          type="button"
           onClick={() => navigate('/warriors')}
+          className="group flex items-center justify-between rounded-2xl border border-border/80 bg-card hover:border-emerald-500/40 p-3.5 sm:px-5 sm:py-3.5 shadow-xs transition-colors text-left"
         >
-          <span className="flex items-center gap-2.5 font-medium">
-            <Users className="h-4 w-4 text-brand-amber" />
-            All Warriors
+          <span className="flex items-center gap-3 min-w-0">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+              <Users className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold leading-tight text-foreground truncate">
+                All Warriors
+              </span>
+              <span className="block text-[11px] text-muted-foreground mt-0.5 truncate">
+                ({members.length} Members)
+              </span>
+            </span>
           </span>
-          <ArrowRight className="h-4 w-4 text-muted-foreground" />
-        </Button>
+          <ChevronRight className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400 transition-transform group-hover:translate-x-0.5" />
+        </button>
       </div>
 
       {/* Main Content Panels */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-12">
         {/* Expiring Soon (3 most urgent) */}
-        <Card className="border-border/80">
+        <Card className="lg:col-span-7 rounded-2xl border-border/80 shadow-xs">
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base">Expiring Soon</CardTitle>
-              <CardDescription className="text-xs">
-                Most urgent memberships within 7 days of expiry
-              </CardDescription>
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <Hourglass className="h-4 w-4" />
+              </span>
+              <CardTitle className="text-base font-bold">Expiring Soon</CardTitle>
             </div>
             <Button
               variant="ghost"
               size="sm"
-              className="text-xs"
+              className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
               onClick={() => navigate('/warriors?status=Expiring%20Soon')}
             >
-              View all
+              View All <ArrowRight className="ml-1 h-3.5 w-3.5" />
             </Button>
           </CardHeader>
           <CardContent>
@@ -312,42 +443,53 @@ export function OverviewPage() {
                 description="No active memberships are expiring within the next 7 days."
               />
             ) : (
-              <div className="space-y-2.5">
+              <div className="grid gap-3 sm:grid-cols-3">
                 {dashboardStats.urgentExpiring.map(({ member, planName, daysRemaining }) => (
                   <div
                     key={member.id}
-                    className="rounded-xl border border-border bg-muted/25 p-3 flex items-center justify-between gap-3"
+                    className="rounded-xl border border-border/80 bg-muted/25 p-3.5 flex items-center justify-between gap-3 sm:flex-col sm:text-center sm:justify-between"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0 sm:flex-col sm:gap-2">
                       <MemberAvatar
                         fullName={member.full_name}
                         photoPath={member.photo_path}
-                        className="h-10 w-10"
+                        className="h-11 w-11 sm:h-14 sm:w-14 shrink-0"
                       />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-semibold truncate">{member.full_name}</p>
-                          <StatusBadge status="Expiring Soon" />
-                        </div>
-                        <p className="text-xs font-mono text-muted-foreground">
-                          {member.member_code} &middot; {planName}
+                      <div className="min-w-0 sm:flex sm:flex-col sm:items-center">
+                        <p className="text-sm font-bold truncate max-w-full">
+                          {member.full_name}
                         </p>
-                        <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium">
-                          Expires {format(parseISO(member.end_date), 'dd MMM yyyy')} (
-                          {daysRemaining === 0 ? 'Today' : `${daysRemaining}d left`})
+                        <p className="text-xs font-mono text-muted-foreground">
+                          {member.member_code}
+                        </p>
+                        <span className="mt-1 inline-flex items-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                          {daysRemaining === 0 ? 'Expires today' : `${daysRemaining}d left`}
+                        </span>
+                        <p className="hidden sm:block text-[11px] text-muted-foreground mt-1.5 truncate max-w-full">
+                          Plan: <span className="font-medium text-foreground">{planName}</span>
                         </p>
                       </div>
                     </div>
 
                     {can('can_view_member_details') && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="shrink-0"
-                        onClick={() => navigate(`/warriors/${member.id}`)}
-                      >
-                        View Profile
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          className="hidden sm:inline-flex w-full rounded-lg bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-xs h-8 mt-2"
+                          onClick={() => navigate(`/warriors/${member.id}`)}
+                        >
+                          View Profile <ArrowRight className="ml-1 h-3 w-3" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`View ${member.full_name}`}
+                          className="sm:hidden shrink-0 text-emerald-600"
+                          onClick={() => navigate(`/warriors/${member.id}`)}
+                        >
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 ))}
@@ -357,22 +499,20 @@ export function OverviewPage() {
         </Card>
 
         {/* Today's Workouts (5 latest check-ins) */}
-        <Card className="border-border/80">
+        <Card className="lg:col-span-5 rounded-2xl border-border/80 shadow-xs flex flex-col">
           <CardHeader className="pb-3 flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-base">Today&apos;s Workouts</CardTitle>
-              <CardDescription className="text-xs">Latest 5 check-ins on the floor</CardDescription>
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                <Dumbbell className="h-4 w-4" />
+              </span>
+              <CardTitle className="text-base font-bold">Today&apos;s Workouts</CardTitle>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs"
-              onClick={() => navigate('/check-in')}
-            >
-              Station
-            </Button>
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Live
+            </span>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1 flex flex-col justify-between gap-3">
             {latestWorkouts.length === 0 ? (
               <EmptyState
                 icon={Dumbbell}
@@ -385,44 +525,55 @@ export function OverviewPage() {
                 }
               />
             ) : (
-              <div className="divide-y divide-border">
-                {latestWorkouts.map((entry) => {
-                  const m = memberById.get(entry.member_id)
-                  return (
-                    <div
-                      key={entry.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => m && navigate(`/warriors/${m.id}`)}
-                      onKeyDown={(e) => {
-                        if ((e.key === 'Enter' || e.key === ' ') && m) {
-                          e.preventDefault()
-                          navigate(`/warriors/${m.id}`)
-                        }
-                      }}
-                      className="py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-muted/40 rounded-md px-2 transition-colors"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <MemberAvatar
-                          fullName={m?.full_name ?? 'Warrior'}
-                          photoPath={m?.photo_path ?? null}
-                          className="h-9 w-9"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">
-                            {m?.full_name ?? 'Warrior'}
-                          </p>
-                          <p className="text-xs font-mono text-muted-foreground">
-                            {m?.member_code ?? ''} &middot;{' '}
-                            {format(new Date(entry.check_in_time), 'hh:mm a')}
-                          </p>
+              <>
+                <div className="divide-y divide-border/70">
+                  {latestWorkouts.map((entry) => {
+                    const m = memberById.get(entry.member_id)
+                    return (
+                      <div
+                        key={entry.id}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => m && navigate(`/warriors/${m.id}`)}
+                        onKeyDown={(e) => {
+                          if ((e.key === 'Enter' || e.key === ' ') && m) {
+                            e.preventDefault()
+                            navigate(`/warriors/${m.id}`)
+                          }
+                        }}
+                        className="py-2.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-muted/40 rounded-lg px-2 transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <MemberAvatar
+                            fullName={m?.full_name ?? 'Warrior'}
+                            photoPath={m?.photo_path ?? null}
+                            className="h-9 w-9"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold truncate">
+                              {m?.full_name ?? 'Warrior'}
+                            </p>
+                            <p className="text-xs font-mono text-muted-foreground">
+                              {m?.member_code ?? ''} &bull; {entry.shift}
+                            </p>
+                          </div>
                         </div>
+                        <span className="text-xs font-medium tabular-nums text-muted-foreground shrink-0">
+                          {format(new Date(entry.check_in_time), 'hh:mm a')}
+                        </span>
                       </div>
-                      <Badge variant="outline">{entry.shift}</Badge>
-                    </div>
-                  )
-                })}
-              </div>
+                    )
+                  })}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full rounded-xl mt-auto"
+                  onClick={() => navigate('/check-in')}
+                >
+                  View All Attendance <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                </Button>
+              </>
             )}
           </CardContent>
         </Card>
@@ -432,7 +583,6 @@ export function OverviewPage() {
         open={addMemberOpen}
         onOpenChange={setAddMemberOpen}
         plans={plans}
-        trainers={trainers}
         currencySymbol={currencySymbol}
         onSaved={async () => {
           await queryClient.invalidateQueries({ queryKey: ['members'] })

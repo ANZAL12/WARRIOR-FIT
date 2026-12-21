@@ -23,6 +23,7 @@ import {
   STAFF_PERMISSION_ITEMS,
   type StaffPermissionKey,
 } from '@/lib/domain/permissions'
+import { broadcastStaffAccessEvent } from '@/lib/realtime'
 import { updateGymSettings } from '@/services/settingsService'
 import {
   createStaffAccount,
@@ -68,8 +69,14 @@ export function StaffManagementTab({ gymSettings }: StaffManagementTabProps) {
         ...permissions,
         [key]: checked,
       }
-      await updateGymSettings({ staff_permissions: nextPermissions })
+      const updatedSettings = await updateGymSettings({ staff_permissions: nextPermissions })
+      queryClient.setQueryData(QUERY_KEYS.gymSettings, updatedSettings)
       await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
+      await broadcastStaffAccessEvent({
+        kind: 'permissions',
+        gymSettings: updatedSettings,
+        updatedAt: Date.now(),
+      })
       toast.success('Staff visibility setting updated')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Unable to update staff permissions')
@@ -120,6 +127,12 @@ export function StaffManagementTab({ gymSettings }: StaffManagementTabProps) {
     setTogglingId(staff.id)
     try {
       await setStaffAccountActive(staff.id, nextActive)
+      await broadcastStaffAccessEvent({
+        kind: 'staff-status',
+        targetUserId: staff.id,
+        isActive: nextActive,
+        updatedAt: Date.now(),
+      })
       toast.success(
         nextActive
           ? `Reactivated @${staff.username}`
@@ -158,6 +171,11 @@ export function StaffManagementTab({ gymSettings }: StaffManagementTabProps) {
     setIsDeleting(true)
     try {
       await deleteStaffAccount(deletingStaff.id)
+      await broadcastStaffAccessEvent({
+        kind: 'staff-deleted',
+        targetUserId: deletingStaff.id,
+        updatedAt: Date.now(),
+      })
       toast.success(`Deleted staff account @${deletingStaff.username}`)
       await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.staffProfiles })
     } catch (err) {

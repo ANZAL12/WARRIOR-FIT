@@ -29,8 +29,8 @@ export function applyThemeToDocument(theme: ThemePreference): 'light' | 'dark' {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set, get) => ({
-      theme: 'system',
-      resolvedTheme: getSystemTheme(),
+      theme: 'light',
+      resolvedTheme: 'light',
       setTheme: (theme) => {
         const resolved = applyThemeToDocument(theme)
         set({ theme, resolvedTheme: resolved })

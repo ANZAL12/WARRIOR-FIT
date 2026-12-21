@@ -3,40 +3,59 @@ import { cn } from '@/lib/utils'
 interface WarriorLogoProps {
   compact?: boolean
   showTagline?: boolean
+  inverted?: boolean
+  stacked?: boolean
   className?: string
   markClassName?: string
 }
 
-export function SpartanMark({ className }: { className?: string }) {
+export function SpartanMark({
+  className,
+  inverted = false,
+}: {
+  className?: string
+  inverted?: boolean
+}) {
   return (
     <svg
       viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
-      className={cn('h-8 w-8 shrink-0', className)}
+      className={cn('h-9 w-9 shrink-0', className)}
     >
-      <rect width="64" height="64" rx="14" className="fill-zinc-950 dark:fill-zinc-900" />
-      <rect
-        x="1.5"
-        y="1.5"
-        width="61"
-        height="61"
-        rx="12.5"
-        className="stroke-emerald-500/40"
-        strokeWidth="2"
-      />
-      {/* Spartan Crest */}
+      {/* Helmet Plume Crest */}
       <path
-        d="M32 9C24.5 9 18.8 13.7 17.4 20.2L22.2 21.3C23.6 17 27.4 14.2 32 14.2C36.6 14.2 40.4 17 41.8 21.3L46.6 20.2C45.2 13.7 39.5 9 32 9Z"
-        fill="#F59E0B"
-      />
-      {/* Corinthian Helmet & Cheek Plates */}
-      <path
-        d="M32 16.5C23.8 16.5 17.5 22.8 17.5 31V42.5L25.6 52.8L29.3 49.4V35.8L23.2 32.1L24.8 28.6L32 32.6L39.2 28.6L40.8 32.1L34.7 35.8V49.4L38.4 52.8L46.5 42.5V31C46.5 22.8 40.2 16.5 32 16.5Z"
+        d="M32 5C23.5 5 17 10.2 15.6 17.5L20.5 18.8C22 14.2 26.4 11.2 32 11.2C37.6 11.2 42 14.2 43.5 18.8L48.4 17.5C47 10.2 40.5 5 32 5Z"
         fill="#10B981"
       />
-      {/* Nasal Guard */}
-      <path d="M30.2 25.5H33.8L33.2 44H30.8L30.2 25.5Z" className="fill-zinc-950 dark:fill-zinc-900" />
+      <path
+        d="M32 7.5C27.5 7.5 23.6 9.8 21.3 13.3L24.2 14.3C26.2 11.8 29 10.4 32 10.4C35 10.4 37.8 11.8 39.8 14.3L42.7 13.3C40.4 9.8 36.5 7.5 32 7.5Z"
+        fill="#34D399"
+      />
+      {/* Left Facet */}
+      <path
+        d="M32 14.2C22.4 14.2 15.5 21.4 15.5 31.2V43.8L25.4 56.5L29.6 52.6V36.4L22.6 32.1L24.5 27.6L32 32V14.2Z"
+        className={inverted ? 'fill-emerald-500' : 'fill-slate-900 dark:fill-slate-100'}
+      />
+      {/* Right Facet (Emerald accent shadow facet) */}
+      <path
+        d="M32 14.2V32L39.5 27.6L41.4 32.1L34.4 36.4V52.6L38.6 56.5L48.5 43.8V31.2C48.5 21.4 41.6 14.2 32 14.2Z"
+        fill="#059669"
+      />
+      {/* Brow Highlight */}
+      <path
+        d="M19.2 24.4L29.6 28.8V31.5L18.4 26.8L19.2 24.4Z"
+        fill="#10B981"
+      />
+      <path
+        d="M44.8 24.4L34.4 28.8V31.5L45.6 26.8L44.8 24.4Z"
+        fill="#34D399"
+      />
+      {/* Central Nasal Guard Cutout */}
+      <path
+        d="M30.2 24.5H33.8L33.2 46.5H30.8L30.2 24.5Z"
+        className={inverted ? 'fill-[#13181D]' : 'fill-white dark:fill-zinc-950'}
+      />
     </svg>
   )
 }
@@ -44,20 +63,38 @@ export function SpartanMark({ className }: { className?: string }) {
 export function WarriorLogo({
   compact = false,
   showTagline = false,
+  inverted = false,
+  stacked = false,
   className,
   markClassName,
 }: WarriorLogoProps) {
   return (
-    <div className={cn('flex items-center gap-2.5 select-none', className)}>
-      <SpartanMark className={markClassName} />
+    <div
+      className={cn(
+        'flex items-center select-none',
+        stacked ? 'flex-col text-center gap-2' : 'gap-2.5',
+        className,
+      )}
+    >
+      <SpartanMark className={markClassName} inverted={inverted} />
       {!compact && (
         <div className="flex flex-col leading-none">
-          <span className="font-bold tracking-tight text-foreground text-base">
+          <span
+            className={cn(
+              'font-extrabold italic tracking-tight text-base',
+              inverted ? 'text-white' : 'text-foreground',
+            )}
+          >
             WARRIOR <span className="text-brand-emerald">FIT</span>
           </span>
           {showTagline && (
-            <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              Train. Track. Grow.
+            <span
+              className={cn(
+                'mt-0.5 text-[10px] font-medium tracking-normal whitespace-nowrap',
+                inverted ? 'text-slate-400' : 'text-muted-foreground',
+              )}
+            >
+              Gym Management &amp; Pro Shop
             </span>
           )}
         </div>

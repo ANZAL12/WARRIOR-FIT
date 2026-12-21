@@ -1,6 +1,10 @@
 import ExcelJS from 'exceljs'
 import { describe, expect, it } from 'vitest'
-import { buildSevenSectionBackupWorkbook, generateUtf8BomCsv } from '../exports'
+import {
+  buildAccountsCsvRows,
+  buildSevenSectionBackupWorkbook,
+  generateUtf8BomCsv,
+} from '../exports'
 
 describe('Financial & Backup exports', () => {
   it('prepends UTF-8 BOM to CSV exports for Excel compatibility', () => {
@@ -149,5 +153,83 @@ describe('Financial & Backup exports', () => {
       '6. Attendance History',
       '7. Membership Plans',
     ])
+  })
+
+  it('preserves all columns across mixed rows and builds complete Accounts CSV rows', () => {
+    const mixedCsv = generateUtf8BomCsv([
+      { Section: 'A', Value: 10 },
+      { Section: 'B', Extra: 'detail' },
+    ])
+    expect(mixedCsv).toContain('Section,Value,Extra')
+    expect(mixedCsv).toContain('B,,detail')
+
+    const rows = buildAccountsCsvRows({
+      periodLabel: 'All Time',
+      pnl: {
+        gymFeesCollected: 3000,
+        storePosSales: 2000,
+        storeNetProfit: 600,
+        expenses: 1000,
+        netProfitAndLoss: 2600,
+        turnover: 5000,
+      },
+      totalPendingDues: 1000,
+      payments: [
+        {
+          id: 'pay1',
+          member_id: 'm1',
+          amount: 3000,
+          payment_date: '2026-12-01T10:00:00Z',
+          payment_method: 'UPI',
+          receipt_number: 'RCP-1001',
+          notes: null,
+          idempotency_key: null,
+          created_at: '2026-12-01T10:00:00Z',
+        },
+      ],
+      expenses: [
+        {
+          id: 'exp1',
+          title: 'Electricity',
+          category: 'Electricity/Bills',
+          amount: 1000,
+          expense_date: '2026-12-05',
+          notes: null,
+          created_at: '2026-12-05T00:00:00Z',
+          updated_at: '2026-12-05T00:00:00Z',
+        },
+      ],
+      sales: [
+        {
+          id: 's1',
+          invoice_number: 'INV-1001',
+          member_id: 'm1',
+          customer_name: 'Aarav Sharma',
+          customer_phone: '+919876543210',
+          payment_method: 'Cash',
+          total_amount: 2000,
+          total_cost: 1400,
+          total_profit: 600,
+          notes: null,
+          sale_date: '2026-12-10T12:00:00Z',
+          status: 'completed',
+          idempotency_key: null,
+          voided_at: null,
+          void_reason: null,
+          created_at: '2026-12-10T12:00:00Z',
+          updated_at: '2026-12-10T12:00:00Z',
+        },
+      ],
+      membersWithDues: [],
+      memberById: new Map(),
+    })
+
+    const accountsCsv = generateUtf8BomCsv(rows)
+    expect(accountsCsv).toContain(
+      'Section,Date_Or_Period,Reference,Party_Or_Item,Category_Or_Method,Amount,Net_Profit,Notes',
+    )
+    expect(accountsCsv).toContain('Fee Receipt,2026-12-01,RCP-1001,m1,UPI,3000')
+    expect(accountsCsv).toContain('Expense,2026-12-05,Electricity/Bills,Electricity,Expense,-1000')
+    expect(accountsCsv).toContain('Store Sale (completed),2026-12-10,INV-1001,Aarav Sharma,Cash,2000,600')
   })
 })

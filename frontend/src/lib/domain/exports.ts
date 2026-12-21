@@ -19,8 +19,174 @@ import {
 const UTF8_BOM = '\uFEFF'
 
 export function generateUtf8BomCsv<T extends Record<string, unknown>>(rows: T[]): string {
-  const csv = Papa.unparse(rows)
+  if (rows.length === 0) {
+    return `${UTF8_BOM}`
+  }
+
+  // Collect union of all keys across rows so mixed-shape objects never lose columns
+  const fields: string[] = []
+  for (const row of rows) {
+    for (const key of Object.keys(row)) {
+      if (!fields.includes(key)) {
+        fields.push(key)
+      }
+    }
+  }
+
+  const data = rows.map((row) =>
+    fields.map((field) => {
+      const value = row[field]
+      return value === undefined || value === null ? '' : value
+    }),
+  )
+
+  const csv = Papa.unparse({ fields, data })
   return `${UTF8_BOM}${csv}`
+}
+
+export interface AccountsCsvRow extends Record<string, unknown> {
+  Section: string
+  Date_Or_Period: string
+  Reference: string
+  Party_Or_Item: string
+  Category_Or_Method: string
+  Amount: number | ''
+  Net_Profit: number | ''
+  Notes: string
+}
+
+export function buildAccountsCsvRows(input: {
+  periodLabel: string
+  pnl: ReturnType<typeof calculateFinancialSummary>
+  totalPendingDues: number
+  payments: PaymentRecordRow[]
+  expenses: GymExpenseRow[]
+  sales: ShopSaleRow[]
+  membersWithDues: Array<{ member: MemberRow; due: number }>
+  memberById: Map<string, MemberRow>
+}): AccountsCsvRow[] {
+  const {
+    periodLabel,
+    pnl,
+    totalPendingDues,
+    payments,
+    expenses,
+    sales,
+    membersWithDues,
+    memberById,
+  } = input
+
+  const summaryRows: AccountsCsvRow[] = [
+    {
+      Section: 'Summary',
+      Date_Or_Period: periodLabel,
+      Reference: 'PNL-FEES',
+      Party_Or_Item: 'Gym Fees Collected',
+      Category_Or_Method: 'Revenue',
+      Amount: pnl.gymFeesCollected,
+      Net_Profit: '',
+      Notes: 'Cash collected membership & renewal receipts',
+    },
+    {
+      Section: 'Summary',
+      Date_Or_Period: periodLabel,
+      Reference: 'PNL-STORE',
+      Party_Or_Item: 'Store POS Sales (Completed)',
+      Category_Or_Method: 'Revenue',
+      Amount: pnl.storePosSales,
+      Net_Profit: pnl.storeNetProfit,
+      Notes: 'Store turnover and net profit after snapshotted COGS',
+    },
+    {
+      Section: 'Summary',
+      Date_Or_Period: periodLabel,
+      Reference: 'PNL-EXP',
+      Party_Or_Item: 'Total Gym Expenses',
+      Category_Or_Method: 'Expense',
+      Amount: -pnl.expenses,
+      Net_Profit: '',
+      Notes: 'Recorded operational expenses',
+    },
+    {
+      Section: 'Summary',
+      Date_Or_Period: periodLabel,
+      Reference: 'PNL-NET',
+      Party_Or_Item: 'Net Profit & Loss (P&L)',
+      Category_Or_Method: 'Consolidated',
+      Amount: pnl.netProfitAndLoss,
+      Net_Profit: pnl.netProfitAndLoss,
+      Notes: 'Gym Fees + Store Net Profit - Expenses',
+    },
+    {
+      Section: 'Summary',
+      Date_Or_Period: periodLabel,
+      Reference: 'PNL-TURNOVER',
+      Party_Or_Item: 'Total Turnover',
+      Category_Or_Method: 'Consolidated',
+      Amount: pnl.turnover,
+      Net_Profit: '',
+      Notes: 'Gym Fees Collected + Store POS Sales',
+    },
+    {
+      Section: 'Summary',
+      Date_Or_Period: periodLabel,
+      Reference: 'PNL-DUES',
+      Party_Or_Item: 'Pending Dues (Uncollected)',
+      Category_Or_Method: 'Receivable',
+      Amount: totalPendingDues,
+      Net_Profit: '',
+      Notes: 'Excluded from collected revenue',
+    },
+  ]
+
+  const paymentRows: AccountsCsvRow[] = payments.map((p) => {
+    const m = memberById.get(p.member_id)
+    return {
+      Section: 'Fee Receipt',
+      Date_Or_Period: p.payment_date.slice(0, 10),
+      Reference: p.receipt_number,
+      Party_Or_Item: m ? `${m.full_name} (${m.member_code})` : p.member_id,
+      Category_Or_Method: p.payment_method,
+      Amount: Number(p.amount),
+      Net_Profit: '',
+      Notes: p.notes ?? '',
+    }
+  })
+
+  const expenseRows: AccountsCsvRow[] = expenses.map((e) => ({
+    Section: 'Expense',
+    Date_Or_Period: e.expense_date,
+    Reference: e.category,
+    Party_Or_Item: e.title,
+    Category_Or_Method: 'Expense',
+    Amount: -Number(e.amount),
+    Net_Profit: '',
+    Notes: e.notes ?? '',
+  }))
+
+  const saleRows: AccountsCsvRow[] = sales.map((s) => ({
+    Section: `Store Sale (${s.status})`,
+    Date_Or_Period: s.sale_date.slice(0, 10),
+    Reference: s.invoice_number,
+    Party_Or_Item: s.customer_name,
+    Category_Or_Method: s.payment_method,
+    Amount: s.status === 'voided' ? 0 : Number(s.total_amount),
+    Net_Profit: s.status === 'voided' ? 0 : Number(s.total_profit),
+    Notes: s.void_reason ? `Voided: ${s.void_reason}` : (s.notes ?? ''),
+  }))
+
+  const dueRows: AccountsCsvRow[] = membersWithDues.map(({ member, due }) => ({
+    Section: 'Pending Due',
+    Date_Or_Period: member.end_date,
+    Reference: member.member_code,
+    Party_Or_Item: member.full_name,
+    Category_Or_Method: 'Receivable',
+    Amount: due,
+    Net_Profit: '',
+    Notes: `Total ${member.total_fee}, Paid ${member.paid_amount}`,
+  }))
+
+  return [...summaryRows, ...paymentRows, ...expenseRows, ...saleRows, ...dueRows]
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {
@@ -63,7 +229,6 @@ export async function buildSevenSectionBackupWorkbook(
   workbook.created = new Date()
 
   const planNameById = new Map(data.plans.map((p) => [p.id, p.name]))
-  const trainerNameById = new Map(data.trainers.map((t) => [t.id, t.name]))
   const memberById = new Map(data.members.map((m) => [m.id, m]))
 
   const completedSales = data.sales.filter((s) => s.status === 'completed')
@@ -117,7 +282,6 @@ export async function buildSevenSectionBackupWorkbook(
     { header: 'Gender', key: 'gender', width: 10 },
     { header: 'Status', key: 'status', width: 16 },
     { header: 'Plan', key: 'plan', width: 20 },
-    { header: 'Trainer', key: 'trainer', width: 20 },
     { header: 'Start Date', key: 'start_date', width: 14 },
     { header: 'End Date', key: 'end_date', width: 14 },
     { header: 'Total Fee', key: 'total_fee', width: 12 },
@@ -137,7 +301,6 @@ export async function buildSevenSectionBackupWorkbook(
         gender: m.gender,
         status: m.archived_at ? 'Archived' : summary.status,
         plan: m.membership_plan_id ? (planNameById.get(m.membership_plan_id) ?? '') : '',
-        trainer: m.trainer_id ? (trainerNameById.get(m.trainer_id) ?? 'Self-Guided') : 'Self-Guided',
         start_date: m.start_date,
         end_date: m.end_date,
         total_fee: Number(m.total_fee),

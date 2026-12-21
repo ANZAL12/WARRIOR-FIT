@@ -4,18 +4,14 @@ import {
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
-  Copy,
   CreditCard,
-  Dumbbell,
   Edit3,
   MessageCircle,
   Phone,
   QrCode,
   RefreshCw,
-  Share2,
   Snowflake,
   Trash2,
-  Utensils,
 } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -40,7 +36,6 @@ import {
   useMembershipPlansQuery,
   usePaymentRecordsQuery,
   usePermissions,
-  useTrainersQuery,
 } from '@/hooks/useWarriorData'
 import {
   calculateBalanceDue,
@@ -50,11 +45,8 @@ import {
 } from '@/lib/domain/calculations'
 import { calculateMembershipProgress } from '@/lib/domain/dates'
 import {
-  buildDietPlanTemplate,
   buildMemberReminderMessage,
   buildWhatsAppUrl,
-  buildWorkoutSplitTemplate,
-  shareTextOrFallback,
 } from '@/lib/domain/templates'
 import { checkInMember } from '@/services/attendanceService'
 import { archiveOrDeleteMember } from '@/services/membersService'
@@ -73,7 +65,6 @@ export function MemberDetailPage() {
 
   const memberQuery = useMemberDetailQuery(memberId)
   const plansQuery = useMembershipPlansQuery()
-  const trainersQuery = useTrainersQuery()
   const settingsQuery = useGymSettingsQuery()
   const attendanceQuery = useMemberAttendanceQuery(memberId)
   const paymentsQuery = usePaymentRecordsQuery(memberId)
@@ -90,7 +81,6 @@ export function MemberDetailPage() {
 
   const member = memberQuery.data
   const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data])
-  const trainers = useMemo(() => trainersQuery.data ?? [], [trainersQuery.data])
   const currencySymbol = settingsQuery.data?.currency_symbol ?? '₹'
   const gymName = settingsQuery.data?.gym_name ?? 'WARRIOR FIT'
 
@@ -134,15 +124,12 @@ export function MemberDetailPage() {
   }
 
   const plan = plans.find((p) => p.id === member.membership_plan_id) ?? null
-  const trainer = trainers.find((t) => t.id === member.trainer_id) ?? null
   const statusSummary = calculateMembershipStatus(member)
   const bmiResult = calculateBmi(member.weight_kg, member.height_cm)
   const balanceDue = calculateBalanceDue(Number(member.total_fee), Number(member.paid_amount))
   const progressPct = calculateMembershipProgress(member.start_date, member.end_date)
 
   const reminderText = buildMemberReminderMessage(member, gymName, currencySymbol)
-  const dietTemplate = buildDietPlanTemplate(member)
-  const workoutTemplate = buildWorkoutSplitTemplate(member, trainer?.name ?? null)
 
   const handleCheckIn = async () => {
     setIsCheckingIn(true)
@@ -173,17 +160,6 @@ export function MemberDetailPage() {
     } finally {
       setIsDeleting(false)
       setDeleteConfirmOpen(false)
-    }
-  }
-
-  const handleShareTemplate = async (title: string, text: string) => {
-    try {
-      const mode = await shareTextOrFallback(title, text)
-      toast.success(mode === 'shared' ? 'Shared successfully' : 'Copied to clipboard')
-    } catch (err) {
-      if (!(err instanceof Error && err.name === 'AbortError')) {
-        toast.error(err instanceof Error ? err.message : 'Unable to share template')
-      }
     }
   }
 
@@ -300,7 +276,7 @@ export function MemberDetailPage() {
             <div>
               <CardTitle className="text-base">Membership Information</CardTitle>
               <CardDescription className="text-xs">
-                {plan?.name ?? 'Custom Plan'} &middot; {member.batch_timing} Batch
+                {plan?.name ?? 'Custom Plan'}
               </CardDescription>
             </div>
             {can('can_manage_members') && (
@@ -455,119 +431,21 @@ export function MemberDetailPage() {
 
         <Card className="border-border/80">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Shift &amp; Facility</CardTitle>
+            <CardTitle className="text-base">Emergency &amp; Notes</CardTitle>
           </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 text-xs">
+          <CardContent className="space-y-3 text-xs">
             <div>
-              <span className="text-muted-foreground">Batch:</span>{' '}
-              <span className="font-medium">{member.batch_timing}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Trainer:</span>{' '}
-              <span className="font-medium">{trainer?.name ?? 'Self-Guided'}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Locker:</span>{' '}
-              <span className="font-medium">{member.locker_number || 'None'}</span>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Emergency:</span>{' '}
+              <span className="text-muted-foreground">Emergency Contact:</span>{' '}
               <span className="font-medium">{member.emergency_contact || '—'}</span>
             </div>
             {member.notes && (
-              <div className="col-span-2 rounded-md bg-muted/40 p-2.5 text-muted-foreground">
+              <div className="rounded-md bg-muted/40 p-2.5 text-muted-foreground">
                 {member.notes}
               </div>
             )}
           </CardContent>
         </Card>
       </div>
-
-      {/* Smart Assistant Templates */}
-      <Card className="border-border/80">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Smart Assistant Templates</CardTitle>
-          <CardDescription className="text-xs">
-            Informational fitness &amp; nutrition guides tailored from BMI, batch, and coach (not
-            medical prescriptions).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-border bg-muted/25 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-semibold text-sm">
-                <Utensils className="h-4 w-4 text-brand-emerald" />
-                <span>6-Meal Diet Guide</span>
-              </div>
-              <div className="flex gap-1.5">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void handleShareTemplate('6-Meal Diet Guide', dietTemplate)}
-                >
-                  <Share2 className="mr-1.5 h-3.5 w-3.5" />
-                  Share
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8"
-                  aria-label="WhatsApp Diet Plan"
-                  asChild
-                >
-                  <a
-                    href={buildWhatsAppUrl(member.phone_number, dietTemplate)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  </a>
-                </Button>
-              </div>
-            </div>
-            <pre className="whitespace-pre-wrap font-sans text-xs text-muted-foreground leading-relaxed">
-              {dietTemplate}
-            </pre>
-          </div>
-
-          <div className="rounded-xl border border-border bg-muted/25 p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-semibold text-sm">
-                <Dumbbell className="h-4 w-4 text-brand-amber" />
-                <span>7-Day Workout Split</span>
-              </div>
-              <div className="flex gap-1.5">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void handleShareTemplate('7-Day Workout Split', workoutTemplate)}
-                >
-                  <Copy className="mr-1.5 h-3.5 w-3.5" />
-                  Share
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8"
-                  aria-label="WhatsApp Workout Split"
-                  asChild
-                >
-                  <a
-                    href={buildWhatsAppUrl(member.phone_number, workoutTemplate)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  </a>
-                </Button>
-              </div>
-            </div>
-            <pre className="whitespace-pre-wrap font-sans text-xs text-muted-foreground leading-relaxed">
-              {workoutTemplate}
-            </pre>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* History Tabs */}
       <Tabs defaultValue="attendance" className="space-y-3">
@@ -651,7 +529,6 @@ export function MemberDetailPage() {
         onOpenChange={setEditOpen}
         member={member}
         plans={plans}
-        trainers={trainers}
         currencySymbol={currencySymbol}
         onSaved={refreshMemberContext}
       />

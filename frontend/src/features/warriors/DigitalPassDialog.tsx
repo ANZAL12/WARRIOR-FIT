@@ -145,9 +145,7 @@ export function DigitalPassDialog({
             <div className="min-w-0">
               <p className="font-semibold text-base text-white truncate">{member.full_name}</p>
               <p className="font-mono text-xs text-emerald-400">{member.member_code}</p>
-              <p className="text-xs text-zinc-400 mt-0.5">
-                {planName} &middot; {member.batch_timing}
-              </p>
+              <p className="text-xs text-zinc-400 mt-0.5">{planName}</p>
             </div>
           </div>
 

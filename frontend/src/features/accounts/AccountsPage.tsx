@@ -61,7 +61,7 @@ import {
   formatCurrency,
 } from '@/lib/domain/calculations'
 import { getAccountingPeriodOptions, isDateInPeriod } from '@/lib/domain/dates'
-import { downloadCsvWithBom } from '@/lib/domain/exports'
+import { buildAccountsCsvRows, downloadCsvWithBom } from '@/lib/domain/exports'
 import { buildMemberReminderMessage, buildWhatsAppUrl } from '@/lib/domain/templates'
 import { deleteGymExpense } from '@/services/financeService'
 import { voidShopSale, type ShopSaleWithItems } from '@/services/storeService'
@@ -183,47 +183,16 @@ export function AccountsPage() {
   }
 
   const handleExportCsv = () => {
-    const rows = [
-      {
-        Section: 'Summary',
-        Period: selectedPeriod.label,
-        Gym_Fees_Collected: pnl.gymFeesCollected,
-        Store_POS_Sales: pnl.storePosSales,
-        Store_Net_Profit: pnl.storeNetProfit,
-        Expenses: pnl.expenses,
-        Net_PnL: pnl.netProfitAndLoss,
-        Turnover: pnl.turnover,
-        Pending_Dues_Uncollected: totalPendingDues,
-      },
-      ...filteredPayments.map((p) => {
-        const m = memberById.get(p.member_id)
-        return {
-          Section: 'Fee Receipt',
-          Period: p.payment_date.slice(0, 10),
-          Reference: p.receipt_number,
-          Party: m ? `${m.full_name} (${m.member_code})` : p.member_id,
-          Method: p.payment_method,
-          Amount: Number(p.amount),
-        }
-      }),
-      ...filteredExpenses.map((e) => ({
-        Section: 'Expense',
-        Period: e.expense_date,
-        Reference: e.category,
-        Party: e.title,
-        Method: 'Expense',
-        Amount: -Number(e.amount),
-      })),
-      ...filteredSales.map((s) => ({
-        Section: `Store Sale (${s.status})`,
-        Period: s.sale_date.slice(0, 10),
-        Reference: s.invoice_number,
-        Party: s.customer_name,
-        Method: s.payment_method,
-        Amount: Number(s.total_amount),
-        Profit: Number(s.total_profit),
-      })),
-    ]
+    const rows = buildAccountsCsvRows({
+      periodLabel: selectedPeriod.label,
+      pnl,
+      totalPendingDues,
+      payments: filteredPayments,
+      expenses: filteredExpenses,
+      sales: filteredSales,
+      membersWithDues,
+      memberById,
+    })
     downloadCsvWithBom(rows, `warrior-fit-accounts-${selectedPeriod.value}.csv`)
     toast.success('Exported UTF-8 BOM CSV report for Excel')
   }

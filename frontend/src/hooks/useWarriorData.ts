@@ -6,7 +6,14 @@ import {
   isAdminProfile,
   type StaffPermissionKey,
 } from '@/lib/domain/permissions'
+import { localDb } from '@/lib/db'
+import {
+  STAFF_ACCESS_EVENT,
+  WARRIOR_REALTIME_CHANNEL,
+  type StaffAccessBroadcastPayload,
+} from '@/lib/realtime'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
+import type { GymSettingsRow, ProfileRow } from '@/types/database'
 import { processSyncQueue, refreshPendingSyncCount } from '@/lib/sync'
 import {
   fetchAllAttendance,
@@ -214,11 +221,74 @@ export function useRealtimeAndOfflineSync() {
     }
     window.addEventListener('online', onOnline)
 
+    let lastPermToastAt = 0
+
+    const notifyStaffPermissionsChanged = () => {
+      const currentProfile = useAuthStore.getState().profile
+      if (!currentProfile || currentProfile.role === 'admin') return
+      const now = Date.now()
+      if (now - lastPermToastAt > 2000) {
+        lastPermToastAt = now
+        toast.info('Your access permissions were updated by an administrator')
+      }
+    }
+
+    const applyGymSettingsRealtime = (nextSettings?: GymSettingsRow | null) => {
+      if (nextSettings && nextSettings.id) {
+        void queryClient.cancelQueries({ queryKey: QUERY_KEYS.gymSettings })
+        queryClient.setQueryData(QUERY_KEYS.gymSettings, nextSettings)
+        void localDb.gymSettings.put(nextSettings).catch(() => undefined)
+      } else {
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
+      }
+      // Refresh permission-gated & RLS-filtered operational queries immediately
+      void queryClient.invalidateQueries({ queryKey: ['members'] })
+      void queryClient.invalidateQueries({ queryKey: ['member'] })
+      void queryClient.invalidateQueries({ queryKey: ['attendance'] })
+      void queryClient.invalidateQueries({ queryKey: ['payment_records'] })
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.expenses })
+      void queryClient.invalidateQueries({ queryKey: ['store_items'] })
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.shopSales })
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.plans })
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
+      notifyStaffPermissionsChanged()
+    }
+
     const channel = supabase
-      .channel('warrior-fit-realtime')
+      .channel(WARRIOR_REALTIME_CHANNEL)
+      .on('broadcast', { event: STAFF_ACCESS_EVENT }, (msg) => {
+        const payload = msg.payload as StaffAccessBroadcastPayload | undefined
+        if (!payload) return
+
+        if (payload.kind === 'permissions') {
+          applyGymSettingsRealtime(payload.gymSettings)
+          return
+        }
+
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.staffProfiles })
+        if (payload.targetUserId === user.id) {
+          if (payload.kind === 'staff-deleted') {
+            toast.error('Your staff account was removed by an administrator')
+            void useAuthStore.getState().applyRealtimeProfile(null, true)
+          } else if (payload.kind === 'staff-status') {
+            if (!payload.isActive) {
+              toast.error('Your account access was deactivated by an administrator')
+              void useAuthStore.getState().applyRealtimeProfile(null, true)
+            } else {
+              void useAuthStore.getState().refreshProfile()
+            }
+          }
+        }
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => {
         void queryClient.invalidateQueries({ queryKey: ['members'] })
         void queryClient.invalidateQueries({ queryKey: ['member'] })
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'membership_plans' }, () => {
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.plans })
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'trainers' }, () => {
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, () => {
         void queryClient.invalidateQueries({ queryKey: ['attendance'] })
@@ -238,13 +308,34 @@ export function useRealtimeAndOfflineSync() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => {
         void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notifications })
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'gym_settings' }, () => {
-        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'gym_settings' }, (payload) => {
+        const nextRow = (payload.new as GymSettingsRow | undefined) ?? null
+        applyGymSettingsRealtime(nextRow)
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (payload) => {
         void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.staffProfiles })
+        const newRow = payload.new as Partial<ProfileRow> | undefined
+        const oldRow = payload.old as Partial<ProfileRow> | undefined
+
+        if (payload.eventType === 'DELETE' && oldRow?.id === user.id) {
+          toast.error('Your staff account was removed by an administrator')
+          void useAuthStore.getState().applyRealtimeProfile(null, true)
+          return
+        }
+
+        if (newRow?.id === user.id) {
+          if (newRow.is_active === false) {
+            toast.error('Your account access was deactivated by an administrator')
+          }
+          void useAuthStore.getState().applyRealtimeProfile(newRow as ProfileRow)
+        }
       })
-      .subscribe()
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
+          void useAuthStore.getState().refreshProfile()
+        }
+      })
 
     return () => {
       window.removeEventListener('online', onOnline)

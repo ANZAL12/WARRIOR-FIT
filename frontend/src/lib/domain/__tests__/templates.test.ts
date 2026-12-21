@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildAttendanceReportText,
-  buildDietPlanTemplate,
   buildInvoiceShareText,
   buildMemberReminderMessage,
   buildWhatsAppUrl,
-  buildWorkoutSplitTemplate,
 } from '../templates'
 
 describe('Message & report templates', () => {
@@ -23,23 +21,7 @@ describe('Message & report templates', () => {
     expect(buildWhatsAppUrl('9876543210', msg)).toContain('https://wa.me/919876543210')
   })
 
-  it('generates BMI-aware diet guide, workout split, attendance report, and invoice share text', () => {
-    const diet = buildDietPlanTemplate({
-      full_name: 'Rohan',
-      member_code: 'WF-102',
-      weight_kg: 88,
-      height_cm: 175,
-    })
-    expect(diet).toContain('Overweight')
-    expect(diet).toContain('not a medical prescription')
-
-    const split = buildWorkoutSplitTemplate(
-      { full_name: 'Rohan', member_code: 'WF-102', batch_timing: 'Evening' },
-      'Vikram Rathore',
-    )
-    expect(split).toContain('Evening')
-    expect(split).toContain('Vikram Rathore')
-
+  it('generates attendance report and invoice share text', () => {
     const report = buildAttendanceReportText('16 Dec 2026', [
       {
         attendance: {

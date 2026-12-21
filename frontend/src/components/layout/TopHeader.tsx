@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Bell,
+  ChevronDown,
   LogOut,
-  Menu,
   Search,
   Settings,
   User as UserIcon,
@@ -15,7 +15,6 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { WarriorLogo } from '@/components/brand/WarriorLogo'
 import { ThemeToggle } from './ThemeToggle'
-import { PRIMARY_NAV_ITEMS } from './navigation'
 import { QUERY_KEYS, useNotificationsQuery, usePermissions } from '@/hooks/useWarriorData'
 import { markNotificationRead } from '@/services/settingsService'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -30,7 +29,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useUiStore } from '@/stores/useUiStore'
 import { cn } from '@/lib/utils'
@@ -39,14 +37,10 @@ export function TopHeader() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const [tabletMenuOpen, setTabletMenuOpen] = useState(false)
 
   const { user, profile, signOut } = useAuthStore()
   const { globalSearchQuery, setGlobalSearchQuery, isOnline, pendingSyncCount } = useUiStore()
   const { can } = usePermissions()
-  const visibleNavItems = PRIMARY_NAV_ITEMS.filter(
-    (item) => !item.requiredPermission || can(item.requiredPermission),
-  )
   const notificationsQuery = useNotificationsQuery()
   const notifications = notificationsQuery.data ?? []
   const unreadCount = notifications.filter((n) => !n.is_read).length
@@ -93,54 +87,11 @@ export function TopHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:px-6">
-      {/* Mobile/Tablet brand & quick drawer */}
-      <div className="flex items-center gap-2 md:hidden">
-        <Sheet open={tabletMenuOpen} onOpenChange={setTabletMenuOpen}>
-          <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Open navigation menu" className="h-9 w-9">
-              <Menu className="h-5 w-5" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-72 p-0">
-            <SheetHeader className="border-b border-border px-4 py-4 text-left">
-              <SheetTitle>
-                <WarriorLogo showTagline />
-              </SheetTitle>
-            </SheetHeader>
-            <nav className="p-3 space-y-1">
-              {visibleNavItems.map((item) => {
-                const Icon = item.icon
-                return (
-                  <NavLink
-                    key={item.id}
-                    to={item.path}
-                    end={item.path === '/'}
-                    onClick={() => setTabletMenuOpen(false)}
-                    className={({ isActive }) =>
-                      cn(
-                        'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                        isActive
-                          ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                      )
-                    }
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <div className="flex flex-col">
-                      <span>{item.label}</span>
-                      <span className="text-[11px] font-normal text-muted-foreground">
-                        {item.description}
-                      </span>
-                    </div>
-                  </NavLink>
-                )
-              })}
-            </nav>
-          </SheetContent>
-        </Sheet>
-        <NavLink to="/" className="flex items-center">
-          <WarriorLogo />
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border/80 bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/85 lg:px-6">
+      {/* Mobile compact brand */}
+      <div className="flex items-center md:hidden min-w-0">
+        <NavLink to="/" className="flex items-center min-w-0">
+          <WarriorLogo showTagline markClassName="h-8 w-8" />
         </NavLink>
       </div>
 
@@ -148,15 +99,15 @@ export function TopHeader() {
       {can('can_view_members') && (
         <form onSubmit={handleSearchSubmit} className="hidden sm:flex flex-1 max-w-md items-center">
           <div className="relative w-full">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={searchInputRef}
               type="search"
               value={globalSearchQuery}
               onChange={(e) => setGlobalSearchQuery(e.target.value)}
-              placeholder="Search warriors by name, WF-ID, or phone... (Ctrl+K)"
+              placeholder="Search members..."
               aria-label="Global search"
-              className="h-9 pl-9 pr-8 bg-muted/50 border-border/80 text-sm"
+              className="h-9 pl-10 pr-8 rounded-xl bg-muted/70 border-border/60 text-sm focus-visible:bg-card"
             />
             {globalSearchQuery && (
               <button
@@ -172,12 +123,12 @@ export function TopHeader() {
         </form>
       )}
 
-      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5">
         {/* Connection / Sync indicator */}
         <Badge
           variant="outline"
           className={cn(
-            'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium',
+            'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full',
             isOnline
               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
               : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
@@ -203,7 +154,9 @@ export function TopHeader() {
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-brand-amber" />
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white tabular-nums">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
               )}
             </Button>
           </DropdownMenuTrigger>
@@ -267,6 +220,7 @@ export function TopHeader() {
               <span className="hidden lg:inline-block text-sm font-medium max-w-[130px] truncate">
                 {displayName}
               </span>
+              <ChevronDown className="hidden lg:inline-block h-3.5 w-3.5 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">

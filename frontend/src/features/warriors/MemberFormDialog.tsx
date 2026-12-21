@@ -53,12 +53,10 @@ import type {
   MemberRow,
   MembershipPlanRow,
   PaymentMethod,
-  TrainerRow,
 } from '@/types/database'
 
 const BLOOD_GROUPS: BloodGroup[] = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
 const GENDERS: Gender[] = ['Male', 'Female', 'Other']
-const BATCH_TIMINGS = ['Morning', 'Afternoon', 'Evening', 'Flexible']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card', 'Bank Transfer']
 
 const JOINING_PRESETS: Array<{ id: JoiningDatePreset; label: string }> = [
@@ -102,9 +100,6 @@ const memberFormSchema = z
     age: optionalAgeSchema,
     height_cm: optionalPositiveNumber,
     weight_kg: optionalPositiveNumber,
-    batch_timing: z.string().trim().min(1, 'Batch timing is required'),
-    trainer_id: z.string(),
-    locker_number: z.string().trim(),
     emergency_contact: z.string().trim(),
     notes: z.string().trim(),
     membership_plan_id: z.string().min(1, 'Select a membership plan'),
@@ -139,7 +134,6 @@ interface MemberFormDialogProps {
   onOpenChange: (open: boolean) => void
   member?: MemberRow | null
   plans: MembershipPlanRow[]
-  trainers: TrainerRow[]
   currencySymbol: string
   onSaved: (member: MemberRow) => Promise<void>
 }
@@ -149,13 +143,11 @@ export function MemberFormDialog({
   onOpenChange,
   member,
   plans,
-  trainers,
   currencySymbol,
   onSaved,
 }: MemberFormDialogProps) {
   const isEditing = Boolean(member)
   const activePlans = useMemo(() => plans.filter((p) => p.is_active || p.id === member?.membership_plan_id), [plans, member])
-  const activeTrainers = useMemo(() => trainers.filter((t) => t.is_active || t.id === member?.trainer_id), [trainers, member])
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -186,9 +178,6 @@ export function MemberFormDialog({
       age: '',
       height_cm: '',
       weight_kg: '',
-      batch_timing: 'Morning',
-      trainer_id: 'self_guided',
-      locker_number: '',
       emergency_contact: '',
       notes: '',
       membership_plan_id: defaultPlan?.id ?? '',
@@ -220,9 +209,6 @@ export function MemberFormDialog({
         age: member.age ? String(member.age) : '',
         height_cm: member.height_cm ? String(member.height_cm) : '',
         weight_kg: member.weight_kg ? String(member.weight_kg) : '',
-        batch_timing: member.batch_timing,
-        trainer_id: member.trainer_id ?? 'self_guided',
-        locker_number: member.locker_number ?? '',
         emergency_contact: member.emergency_contact ?? '',
         notes: member.notes ?? '',
         membership_plan_id: member.membership_plan_id ?? defaultPlan?.id ?? '',
@@ -252,9 +238,6 @@ export function MemberFormDialog({
         age: '',
         height_cm: '',
         weight_kg: '',
-        batch_timing: 'Morning',
-        trainer_id: 'self_guided',
-        locker_number: '',
         emergency_contact: '',
         notes: '',
         membership_plan_id: plan?.id ?? '',
@@ -409,9 +392,8 @@ export function MemberFormDialog({
           age: values.age ? Number(values.age) : null,
           height_cm: values.height_cm ? Number(values.height_cm) : null,
           weight_kg: values.weight_kg ? Number(values.weight_kg) : null,
-          batch_timing: values.batch_timing,
-          trainer_id: values.trainer_id === 'self_guided' ? null : values.trainer_id,
-          locker_number: values.locker_number || null,
+          trainer_id: null,
+          locker_number: null,
           emergency_contact: values.emergency_contact || null,
           notes: values.notes || null,
           membership_plan_id: values.membership_plan_id,
@@ -445,9 +427,9 @@ export function MemberFormDialog({
           age: values.age ? Number(values.age) : null,
           height_cm: values.height_cm ? Number(values.height_cm) : null,
           weight_kg: values.weight_kg ? Number(values.weight_kg) : null,
-          batch_timing: values.batch_timing,
-          trainer_id: values.trainer_id === 'self_guided' ? null : values.trainer_id,
-          locker_number: values.locker_number || null,
+          batch_timing: 'Flexible',
+          trainer_id: null,
+          locker_number: null,
           emergency_contact: values.emergency_contact || null,
           notes: values.notes || null,
           membership_plan_id: values.membership_plan_id,
@@ -717,64 +699,18 @@ export function MemberFormDialog({
               </div>
             </div>
 
-            {/* Gym Assignment */}
+            {/* Emergency & Notes */}
             <div className="space-y-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Gym Assignment
+                Emergency &amp; Notes
               </h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label>Batch Timing</Label>
-                  <Select
-                    value={form.watch('batch_timing')}
-                    onValueChange={(v) => form.setValue('batch_timing', v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {BATCH_TIMINGS.map((b) => (
-                        <SelectItem key={b} value={b}>
-                          {b}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label>Assigned Trainer</Label>
-                  <Select
-                    value={form.watch('trainer_id')}
-                    onValueChange={(v) => form.setValue('trainer_id', v)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="self_guided">Self-Guided (No Trainer)</SelectItem>
-                      {activeTrainers.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {t.name} {t.specialty ? `(${t.specialty})` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="locker_number">Locker Number</Label>
-                  <Input id="locker_number" {...form.register('locker_number')} placeholder="L-14" />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="emergency_contact">Emergency Contact</Label>
-                  <Input
-                    id="emergency_contact"
-                    {...form.register('emergency_contact')}
-                    placeholder="Name / Phone"
-                  />
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="emergency_contact">Emergency Contact</Label>
+                <Input
+                  id="emergency_contact"
+                  {...form.register('emergency_contact')}
+                  placeholder="Name / Phone"
+                />
               </div>
 
               <div className="space-y-1.5">
