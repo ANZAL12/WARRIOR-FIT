@@ -465,12 +465,12 @@ export function MemberFormDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={(o) => { if (!o) stopCamera(); onOpenChange(o) }}>
-        <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
             <DialogTitle>{isEditing ? `Edit Warrior — ${member?.member_code}` : 'Register New Warrior'}</DialogTitle>
             <DialogDescription>
               {isEditing
-                ? 'Update member profile, body metrics, trainer assignment, or plan dates.'
+                ? 'Update member profile, body metrics, or membership plan dates.'
                 : 'Create a warrior profile and record initial membership payment atomically.'}
             </DialogDescription>
           </DialogHeader>
@@ -616,7 +616,7 @@ export function MemberFormDialog({
                   )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
                     <Label>Blood Group</Label>
                     <Select
@@ -889,7 +889,7 @@ export function MemberFormDialog({
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Initial Payment Status
                 </h3>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="flex flex-wrap gap-2 sm:grid sm:grid-cols-3">
                   {(
                     [
                       { id: 'full', label: 'Paid in Full' },
@@ -901,6 +901,7 @@ export function MemberFormDialog({
                       key={opt.id}
                       type="button"
                       size="sm"
+                      className="flex-1 min-w-[115px] sm:min-w-0"
                       variant={watchedPaymentMode === opt.id ? 'default' : 'outline'}
                       onClick={() => {
                         form.setValue('payment_status_mode', opt.id)

@@ -165,9 +165,6 @@ export function OverviewPage() {
                     displayGymName
                   )}
                 </h1>
-                <p className="text-xs sm:text-sm font-medium text-muted-foreground mt-0.5">
-                  Gym Management &amp; Pro Shop
-                </p>
                 <div className="mt-2 h-1 w-12 rounded-full bg-emerald-500" />
               </div>
             </div>

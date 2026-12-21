@@ -2,7 +2,6 @@ import { cn } from '@/lib/utils'
 
 interface WarriorLogoProps {
   compact?: boolean
-  showTagline?: boolean
   inverted?: boolean
   stacked?: boolean
   className?: string
@@ -62,7 +61,6 @@ export function SpartanMark({
 
 export function WarriorLogo({
   compact = false,
-  showTagline = false,
   inverted = false,
   stacked = false,
   className,
@@ -87,16 +85,6 @@ export function WarriorLogo({
           >
             WARRIOR <span className="text-brand-emerald">FIT</span>
           </span>
-          {showTagline && (
-            <span
-              className={cn(
-                'mt-0.5 text-[10px] font-medium tracking-normal whitespace-nowrap',
-                inverted ? 'text-slate-400' : 'text-muted-foreground',
-              )}
-            >
-              Gym Management &amp; Pro Shop
-            </span>
-          )}
         </div>
       )}
     </div>

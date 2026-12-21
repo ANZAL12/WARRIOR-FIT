@@ -103,7 +103,7 @@ export function TopHeader() {
       {/* Mobile compact brand */}
       <div className="flex items-center md:hidden min-w-0">
         <NavLink to="/" className="flex items-center min-w-0">
-          <WarriorLogo showTagline markClassName="h-8 w-8" />
+          <WarriorLogo markClassName="h-8 w-8" />
         </NavLink>
       </div>
 

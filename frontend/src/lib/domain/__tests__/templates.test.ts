@@ -15,9 +15,11 @@ describe('Message & report templates', () => {
       total_fee: 4000,
       paid_amount: 2500,
     })
+    expect(msg).toContain('*WARRIOR FIT*')
     expect(msg).toContain('Rohan Verma')
     expect(msg).toContain('WF-102')
-    expect(msg).toContain('₹1,500')
+    expect(msg).toContain('> 💰 *Pending Balance Due: ₹1,500*')
+    expect(msg).toContain('*Train. Track. Grow.* 🔥')
     expect(buildWhatsAppUrl('9876543210', msg)).toContain('https://wa.me/919876543210')
   })
 

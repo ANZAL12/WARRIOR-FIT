@@ -284,7 +284,7 @@ export function RenewMembershipDialog({
 
           <div className="space-y-1.5">
             <Label>Start Date Option</Label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex flex-wrap gap-2 sm:grid sm:grid-cols-3">
               {(
                 [
                   { id: 'previous_end', label: 'Previous End' },
@@ -296,6 +296,7 @@ export function RenewMembershipDialog({
                   key={opt.id}
                   type="button"
                   size="sm"
+                  className="flex-1 min-w-[105px] sm:min-w-0"
                   variant={startMode === opt.id ? 'default' : 'outline'}
                   onClick={() => {
                     setStartMode(opt.id)

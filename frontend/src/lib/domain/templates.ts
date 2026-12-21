@@ -29,17 +29,24 @@ export function buildMemberReminderMessage(
   const balanceDue = calculateBalanceDue(member.total_fee, member.paid_amount)
   const expiryLabel = format(new Date(`${member.end_date}T00:00:00`), 'dd MMM yyyy')
   const lines = [
-    `Hello ${member.full_name} (${member.member_code}),`,
-    `Greetings from ${gymName}!`,
-    `• Membership Expiry: ${expiryLabel}`,
+    `🏋️ *${gymName.toUpperCase()}* ⚔️`,
+    ``,
+    `Hello *${member.full_name}* (${member.member_code}), 👋`,
+    `Greetings from *${gymName}*! 💪`,
+    ``,
+    `📅 *Membership Expiry:* ${expiryLabel}`,
   ]
   if (balanceDue > 0) {
-    lines.push(`• Pending Balance Due: ${formatCurrency(balanceDue, currencySymbol)}`)
-    lines.push('Please clear your pending dues at the front desk at your convenience.')
+    lines.push(`> 💰 *Pending Balance Due: ${formatCurrency(balanceDue, currencySymbol)}* 💳`)
+    lines.push(``)
+    lines.push('Please clear your pending dues at the front desk at your convenience. 🙏')
   } else {
-    lines.push('Your membership account is in good standing. Keep training strong!')
+    lines.push(`✅ *Account Status:* Paid in Full 🎉`)
+    lines.push(``)
+    lines.push('Your membership account is in good standing. Keep training strong! 💪')
   }
-  lines.push('Train. Track. Grow.')
+  lines.push(``)
+  lines.push('*Train. Track. Grow.* 🔥')
   return lines.join('\n')
 }
 

@@ -10,7 +10,7 @@ export function AppLayout() {
   const isMemberDetail = Boolean(matchPath('/warriors/:memberId', location.pathname))
 
   return (
-    <div className="min-h-screen flex bg-background text-foreground overflow-x-hidden">
+    <div className="min-h-screen flex bg-background text-foreground overflow-x-clip">
       <AppSidebar />
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         <TopHeader />

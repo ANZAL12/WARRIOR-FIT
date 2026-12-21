@@ -62,7 +62,7 @@ export function LoginPage() {
   return (
     <div className="min-h-screen flex flex-col justify-between bg-background px-4 py-6 sm:px-6">
       <div className="flex items-center justify-between max-w-5xl w-full mx-auto">
-        <WarriorLogo showTagline />
+        <WarriorLogo />
         <ThemeToggle />
       </div>
 
