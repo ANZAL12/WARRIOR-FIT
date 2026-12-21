@@ -1,7 +1,60 @@
 import { create } from 'zustand'
 import type { Session, User } from '@supabase/supabase-js'
+import { queryClient } from '@/lib/queryClient'
+import { clearPersistedQueryCache, hydrateQueryCacheForUser } from '@/lib/queryCachePersistence'
+import { clearSignedUrlCache } from '@/lib/signedUrlCache'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 import type { ProfileRow } from '@/types/database'
+
+const PROFILE_CACHE_KEY = 'warrior-fit-profile-cache-v1'
+
+interface CachedProfileEnvelope {
+  userId: string
+  profile: ProfileRow
+  savedAt: number
+}
+
+function readCachedProfile(userId: string): ProfileRow | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(PROFILE_CACHE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CachedProfileEnvelope> | null
+    if (!parsed || parsed.userId !== userId || !parsed.profile || !parsed.profile.is_active) {
+      return null
+    }
+    return parsed.profile
+  } catch {
+    return null
+  }
+}
+
+function writeCachedProfile(userId: string, profile: ProfileRow): void {
+  if (typeof window === 'undefined') return
+  try {
+    const payload: CachedProfileEnvelope = {
+      userId,
+      profile,
+      savedAt: Date.now(),
+    }
+    window.localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(payload))
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function clearCachedSessionState(): void {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(PROFILE_CACHE_KEY)
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  clearPersistedQueryCache()
+  clearSignedUrlCache()
+  queryClient.clear()
+}
 
 interface AuthState {
   user: User | null
@@ -34,6 +87,7 @@ async function fetchUserProfile(userId: string): Promise<ProfileRow | null> {
 }
 
 let authSubscriptionActive = false
+let initializePromise: Promise<void> | null = null
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
@@ -44,60 +98,117 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   error: null,
 
   initialize: async () => {
-    if (!isSupabaseConfigured) {
-      set({
-        user: null,
-        session: null,
-        profile: null,
-        isLoading: false,
-        isInitialized: true,
-        error: null,
-      })
-      return
-    }
+    if (get().isInitialized) return
+    if (initializePromise) return initializePromise
 
-    set({ isLoading: true, error: null })
-    try {
-      const {
-        data: { session },
-        error,
-      } = await supabase.auth.getSession()
+    initializePromise = (async () => {
+      if (!isSupabaseConfigured) {
+        set({
+          user: null,
+          session: null,
+          profile: null,
+          isLoading: false,
+          isInitialized: true,
+          error: null,
+        })
+        return
+      }
 
-      if (error) throw error
+      set({ isLoading: true, error: null })
+      try {
+        const {
+          data: { session },
+          error,
+        } = await supabase.auth.getSession()
 
-      let profile: ProfileRow | null = null
-      if (session?.user) {
-        profile = await fetchUserProfile(session.user.id).catch(() => null)
-        if (profile && !profile.is_active) {
-          await supabase.auth.signOut().catch(() => undefined)
+        if (error) throw error
+
+        let profile: ProfileRow | null = null
+        if (session?.user) {
+          const cachedProfile = readCachedProfile(session.user.id)
+          if (cachedProfile) {
+            hydrateQueryCacheForUser(queryClient, session.user.id)
+            set({
+              user: session.user,
+              session,
+              profile: cachedProfile,
+              isLoading: false,
+              isInitialized: true,
+            })
+
+            // Verify active profile silently in background without blocking initial render
+            void fetchUserProfile(session.user.id)
+              .then((fresh) => {
+                void get().applyRealtimeProfile(fresh, !fresh)
+              })
+              .catch(() => undefined)
+          } else {
+            profile = await fetchUserProfile(session.user.id).catch(() => null)
+            if (profile && !profile.is_active) {
+              await supabase.auth.signOut().catch(() => undefined)
+              clearCachedSessionState()
+              set({
+                user: null,
+                session: null,
+                profile: null,
+                isLoading: false,
+                isInitialized: true,
+                error: 'This account has been deactivated by an administrator.',
+              })
+              return
+            }
+            if (profile) {
+              writeCachedProfile(session.user.id, profile)
+              hydrateQueryCacheForUser(queryClient, session.user.id)
+            }
+            set({
+              user: session.user,
+              session,
+              profile,
+              isLoading: false,
+              isInitialized: true,
+            })
+          }
+        } else {
+          clearCachedSessionState()
           set({
             user: null,
             session: null,
             profile: null,
             isLoading: false,
             isInitialized: true,
-            error: 'This account has been deactivated by an administrator.',
           })
-          return
         }
-      }
 
-      set({
-        user: session?.user ?? null,
-        session: session ?? null,
-        profile,
-        isLoading: false,
-        isInitialized: true,
-      })
+        if (!authSubscriptionActive) {
+          authSubscriptionActive = true
+          supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+            if (!nextSession?.user) {
+              clearCachedSessionState()
+              set({
+                user: null,
+                session: null,
+                profile: null,
+                isInitialized: true,
+              })
+              return
+            }
 
-      if (!authSubscriptionActive) {
-        authSubscriptionActive = true
-        supabase.auth.onAuthStateChange(async (_event, nextSession) => {
-          let nextProfile: ProfileRow | null = null
-          if (nextSession?.user) {
-            nextProfile = await fetchUserProfile(nextSession.user.id).catch(() => null)
+            const cached = readCachedProfile(nextSession.user.id)
+            if (cached) {
+              hydrateQueryCacheForUser(queryClient, nextSession.user.id)
+              set({
+                user: nextSession.user,
+                session: nextSession,
+                profile: cached,
+                isInitialized: true,
+              })
+            }
+
+            const nextProfile = await fetchUserProfile(nextSession.user.id).catch(() => cached)
             if (nextProfile && !nextProfile.is_active) {
               await supabase.auth.signOut().catch(() => undefined)
+              clearCachedSessionState()
               set({
                 user: null,
                 session: null,
@@ -107,22 +218,29 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               })
               return
             }
-          }
-          set({
-            user: nextSession?.user ?? null,
-            session: nextSession ?? null,
-            profile: nextProfile,
-            isInitialized: true,
+            if (nextProfile) {
+              writeCachedProfile(nextSession.user.id, nextProfile)
+            }
+            set({
+              user: nextSession.user,
+              session: nextSession,
+              profile: nextProfile,
+              isInitialized: true,
+            })
           })
+        }
+      } catch (err) {
+        set({
+          isLoading: false,
+          isInitialized: true,
+          error: err instanceof Error ? err.message : 'Failed to initialize session',
         })
+      } finally {
+        initializePromise = null
       }
-    } catch (err) {
-      set({
-        isLoading: false,
-        isInitialized: true,
-        error: err instanceof Error ? err.message : 'Failed to initialize session',
-      })
-    }
+    })()
+
+    return initializePromise
   },
 
   signIn: async (usernameOrEmail, password) => {
@@ -164,8 +282,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const profile = data.user ? await fetchUserProfile(data.user.id).catch(() => null) : null
       if (!profile || !profile.is_active) {
         await supabase.auth.signOut().catch(() => undefined)
+        clearCachedSessionState()
         throw new Error('This account has been deactivated or has no active profile.')
       }
+
+      writeCachedProfile(data.user.id, profile)
+      hydrateQueryCacheForUser(queryClient, data.user.id)
 
       set({
         user: data.user,
@@ -187,6 +309,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         const { error } = await supabase.auth.signOut()
         if (error) throw error
       }
+      clearCachedSessionState()
       set({
         user: null,
         session: null,
@@ -238,6 +361,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       if (isSupabaseConfigured) {
         await supabase.auth.signOut().catch(() => undefined)
       }
+      clearCachedSessionState()
       set({
         user: null,
         session: null,
@@ -248,6 +372,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       })
       return
     }
+    writeCachedProfile(nextProfile.id, nextProfile)
     set({ profile: nextProfile })
   },
 

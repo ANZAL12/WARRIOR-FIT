@@ -1,7 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { format } from 'date-fns'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Bell,
+  CalendarDays,
   ChevronDown,
   LogOut,
   Search,
@@ -15,7 +17,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { WarriorLogo } from '@/components/brand/WarriorLogo'
 import { ThemeToggle } from './ThemeToggle'
-import { QUERY_KEYS, useNotificationsQuery, usePermissions } from '@/hooks/useWarriorData'
+import {
+  QUERY_KEYS,
+  useCalendarEventsQuery,
+  useNotificationsQuery,
+  usePermissions,
+} from '@/hooks/useWarriorData'
 import { markNotificationRead } from '@/services/settingsService'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -44,6 +51,11 @@ export function TopHeader() {
   const notificationsQuery = useNotificationsQuery()
   const notifications = notificationsQuery.data ?? []
   const unreadCount = notifications.filter((n) => !n.is_read).length
+  const calendarEventsQuery = useCalendarEventsQuery()
+  const [todayIso] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const todayEventsCount = (calendarEventsQuery.data ?? []).filter(
+    (ev) => !ev.is_completed && ev.event_date === todayIso,
+  ).length
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -143,6 +155,20 @@ export function TopHeader() {
           )}
         </Badge>
 
+        {/* Calendar & Reminders */}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Open calendar and reminders"
+          onClick={() => navigate('/calendar')}
+          className="h-9 w-9 text-muted-foreground hover:text-foreground relative"
+        >
+          <CalendarDays className="h-4 w-4" />
+          {todayEventsCount > 0 && (
+            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-brand-emerald" />
+          )}
+        </Button>
+
         {/* Notifications */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -198,6 +224,14 @@ export function TopHeader() {
                 ))}
               </div>
             )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => navigate('/calendar')}
+              className="cursor-pointer justify-center text-xs font-semibold text-emerald-700 dark:text-emerald-400"
+            >
+              <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
+              Open Calendar &amp; Reminders
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 

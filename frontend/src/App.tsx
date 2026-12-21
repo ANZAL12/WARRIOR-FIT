@@ -36,6 +36,9 @@ const StorePage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
+const CalendarPage = lazy(() =>
+  import('@/features/calendar/CalendarPage').then((m) => ({ default: m.CalendarPage })),
+)
 
 function AppBootstrap() {
   const { resolvedTheme, syncResolvedTheme } = useThemeStore()
@@ -146,6 +149,14 @@ export function App() {
                   element={
                     <Suspense fallback={<LoadingState rows={4} />}>
                       <SettingsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/calendar"
+                  element={
+                    <Suspense fallback={<LoadingState rows={4} />}>
+                      <CalendarPage />
                     </Suspense>
                   }
                 />

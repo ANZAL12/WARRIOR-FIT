@@ -14,7 +14,9 @@ export function MobileBottomNav() {
   }
 
   const visibleItems = PRIMARY_NAV_ITEMS.filter(
-    (item) => !item.requiredPermission || can(item.requiredPermission),
+    (item) =>
+      item.showInMobileBottomNav !== false &&
+      (!item.requiredPermission || can(item.requiredPermission)),
   )
 
   return (

@@ -184,10 +184,14 @@ export function OverviewPage() {
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-1">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-card/95 px-3 py-1.5 text-xs font-medium text-foreground shadow-xs">
+            <button
+              type="button"
+              onClick={() => navigate('/calendar')}
+              className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-card/95 hover:border-emerald-500/50 px-3 py-1.5 text-xs font-medium text-foreground shadow-xs transition-colors"
+            >
               <Calendar className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>{todayFormatted}</span>
-            </div>
+            </button>
 
             {can('can_manage_members') && (
               <Button
@@ -222,10 +226,14 @@ export function OverviewPage() {
             </p>
           </div>
           <div className="relative z-10 flex items-center justify-between gap-2 pt-3">
-            <div className="inline-flex items-center gap-1.5 rounded-lg bg-black/55 backdrop-blur-sm border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white">
+            <button
+              type="button"
+              onClick={() => navigate('/calendar')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-black/55 hover:bg-black/70 backdrop-blur-sm border border-white/10 px-2.5 py-1 text-[11px] font-medium text-white transition-colors"
+            >
               <Calendar className="h-3 w-3 text-emerald-400" />
               <span>{todayFormatted}</span>
-            </div>
+            </button>
             <Button
               variant="ghost"
               size="icon"

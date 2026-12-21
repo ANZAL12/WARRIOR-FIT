@@ -43,6 +43,10 @@ export type SaleStatus = 'completed' | 'voided'
 
 export type SyncStatus = 'pending' | 'syncing' | 'synced' | 'conflict' | 'failed'
 
+export type CalendarEventType = 'event' | 'reminder' | 'follow_up' | 'maintenance' | 'class'
+
+export type CalendarEventColor = 'emerald' | 'amber' | 'cyan' | 'rose'
+
 export interface ProfileRow {
   id: string
   username: string
@@ -245,6 +249,24 @@ export interface SyncOperationRow {
   sync_status: SyncStatus
   retry_count: number
   last_error: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CalendarEventRow {
+  id: string
+  title: string
+  description: string | null
+  event_type: CalendarEventType
+  event_date: string
+  event_time: string | null
+  all_day: boolean
+  reminder_minutes_before: number | null
+  reminder_sent: boolean
+  is_completed: boolean
+  color: CalendarEventColor
+  member_id: string | null
+  created_by: string | null
   created_at: string
   updated_at: string
 }

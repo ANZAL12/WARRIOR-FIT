@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { isReminderDue } from '@/lib/domain/calendar'
 import {
   hasPermission,
   isAdminProfile,
@@ -13,13 +14,13 @@ import {
   type StaffAccessBroadcastPayload,
 } from '@/lib/realtime'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
-import type { GymSettingsRow, ProfileRow } from '@/types/database'
 import { processSyncQueue, refreshPendingSyncCount } from '@/lib/sync'
 import {
   fetchAllAttendance,
   fetchAttendanceByDate,
   fetchMemberAttendanceHistory,
 } from '@/services/attendanceService'
+import { fetchCalendarEvents, triggerDueCalendarReminder } from '@/services/calendarService'
 import { fetchGymExpenses, fetchPaymentRecords } from '@/services/financeService'
 import { fetchMemberById, fetchMembers } from '@/services/membersService'
 import {
@@ -31,6 +32,7 @@ import {
 import { fetchStaffProfiles } from '@/services/staffService'
 import { fetchShopSalesWithItems, fetchStoreItems } from '@/services/storeService'
 import { useAuthStore } from '@/stores/useAuthStore'
+import type { CalendarEventRow, GymSettingsRow, ProfileRow } from '@/types/database'
 
 export const QUERY_KEYS = {
   gymSettings: ['gym_settings'] as const,
@@ -47,6 +49,7 @@ export const QUERY_KEYS = {
   storeItems: (includeArchived = false) => ['store_items', { includeArchived }] as const,
   shopSales: ['shop_sales'] as const,
   notifications: ['notifications'] as const,
+  calendarEvents: ['calendar_events'] as const,
 }
 
 export function useGymSettingsQuery() {
@@ -55,6 +58,7 @@ export function useGymSettingsQuery() {
     queryKey: QUERY_KEYS.gymSettings,
     queryFn: fetchGymSettings,
     enabled: Boolean(user && isSupabaseConfigured),
+    staleTime: 1000 * 15,
   })
 }
 
@@ -190,6 +194,15 @@ export function useNotificationsQuery() {
   })
 }
 
+export function useCalendarEventsQuery() {
+  const user = useAuthStore((s) => s.user)
+  return useQuery({
+    queryKey: QUERY_KEYS.calendarEvents,
+    queryFn: fetchCalendarEvents,
+    enabled: Boolean(user && isSupabaseConfigured),
+  })
+}
+
 export function useRealtimeAndOfflineSync() {
   const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
@@ -222,6 +235,7 @@ export function useRealtimeAndOfflineSync() {
     window.addEventListener('online', onOnline)
 
     let lastPermToastAt = 0
+    let hasSubscribedOnce = false
 
     const notifyStaffPermissionsChanged = () => {
       const currentProfile = useAuthStore.getState().profile
@@ -233,13 +247,13 @@ export function useRealtimeAndOfflineSync() {
       }
     }
 
-    const applyGymSettingsRealtime = (nextSettings?: GymSettingsRow | null) => {
+    const applyGymSettingsRealtime = async (nextSettings?: GymSettingsRow | null) => {
       if (nextSettings && nextSettings.id) {
-        void queryClient.cancelQueries({ queryKey: QUERY_KEYS.gymSettings })
+        await queryClient.cancelQueries({ queryKey: QUERY_KEYS.gymSettings })
         queryClient.setQueryData(QUERY_KEYS.gymSettings, nextSettings)
-        void localDb.gymSettings.put(nextSettings).catch(() => undefined)
+        await localDb.gymSettings.put(nextSettings).catch(() => undefined)
       } else {
-        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
+        await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
       }
       // Refresh permission-gated & RLS-filtered operational queries immediately
       void queryClient.invalidateQueries({ queryKey: ['members'] })
@@ -261,7 +275,7 @@ export function useRealtimeAndOfflineSync() {
         if (!payload) return
 
         if (payload.kind === 'permissions') {
-          applyGymSettingsRealtime(payload.gymSettings)
+          void applyGymSettingsRealtime(payload.gymSettings)
           return
         }
 
@@ -308,9 +322,12 @@ export function useRealtimeAndOfflineSync() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => {
         void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notifications })
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events' }, () => {
+        void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.calendarEvents })
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'gym_settings' }, (payload) => {
         const nextRow = (payload.new as GymSettingsRow | undefined) ?? null
-        applyGymSettingsRealtime(nextRow)
+        void applyGymSettingsRealtime(nextRow)
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, (payload) => {
         void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.staffProfiles })
@@ -332,12 +349,60 @@ export function useRealtimeAndOfflineSync() {
       })
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
-          void useAuthStore.getState().refreshProfile()
+          if (hasSubscribedOnce) {
+            void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
+            void useAuthStore.getState().refreshProfile()
+          }
+          hasSubscribedOnce = true
         }
       })
 
+    const handledReminderIds = new Set<string>()
+    const checkDueReminders = async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return
+      const events = queryClient.getQueryData<CalendarEventRow[]>(QUERY_KEYS.calendarEvents) ?? []
+      if (events.length === 0) return
+
+      const now = new Date()
+      for (const ev of events) {
+        if (handledReminderIds.has(ev.id)) continue
+        if (!isReminderDue(ev, now)) continue
+        handledReminderIds.add(ev.id)
+        const claimed = await triggerDueCalendarReminder(ev.id)
+        if (claimed) {
+          toast.info(`Reminder: ${ev.title}`, {
+            description: ev.description || `Scheduled for ${ev.event_date}${ev.event_time ? ` at ${ev.event_time}` : ''}`,
+          })
+          if (
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            window.Notification.permission === 'granted'
+          ) {
+            try {
+              new window.Notification(`WARRIOR FIT — ${ev.title}`, {
+                body: ev.description || `Scheduled for ${ev.event_date}`,
+                icon: '/icons/spartan-mark.svg',
+              })
+            } catch {
+              // Ignore browser notification errors in restricted contexts
+            }
+          }
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notifications })
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.calendarEvents })
+        }
+      }
+    }
+
+    const reminderTimer = setInterval(() => {
+      void checkDueReminders()
+    }, 30_000)
+    const initialReminderCheck = setTimeout(() => {
+      void checkDueReminders()
+    }, 2000)
+
     return () => {
+      clearInterval(reminderTimer)
+      clearTimeout(initialReminderCheck)
       window.removeEventListener('online', onOnline)
       void supabase.removeChannel(channel)
     }

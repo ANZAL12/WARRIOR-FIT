@@ -1,4 +1,10 @@
+import {
+  getOptimizedMemberPhotoUrl,
+  isRemotePhotoUrl,
+  uploadToCloudinary,
+} from '@/lib/cloudinary'
 import { localDb } from '@/lib/db'
+import { getOrCreateCachedSignedUrl, invalidateCachedSignedUrl } from '@/lib/signedUrlCache'
 import { STORAGE_BUCKETS, supabase } from '@/lib/supabase'
 import type {
   BloodGroup,
@@ -67,29 +73,30 @@ export async function uploadMemberPhoto(file: File, memberKey: string): Promise<
     throw new Error('Member photo must be 5 MB or smaller.')
   }
 
-  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
-  const path = `${memberKey}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`
-
-  const { error } = await supabase.storage
-    .from(STORAGE_BUCKETS.MEMBER_PHOTOS)
-    .upload(path, file, { upsert: false, contentType: file.type })
-
-  if (error) throw new Error(`Photo upload failed: ${error.message}`)
-  return path
+  return uploadToCloudinary(file, memberKey)
 }
 
 export async function deleteMemberPhoto(photoPath: string): Promise<void> {
+  if (!photoPath || isRemotePhotoUrl(photoPath)) {
+    return
+  }
   const { error } = await supabase.storage.from(STORAGE_BUCKETS.MEMBER_PHOTOS).remove([photoPath])
   if (error) throw new Error(error.message)
+  invalidateCachedSignedUrl(STORAGE_BUCKETS.MEMBER_PHOTOS, photoPath)
 }
 
 export async function getMemberPhotoSignedUrl(photoPath: string | null): Promise<string | null> {
   if (!photoPath) return null
-  const { data, error } = await supabase.storage
-    .from(STORAGE_BUCKETS.MEMBER_PHOTOS)
-    .createSignedUrl(photoPath, 60 * 60)
-  if (error) return null
-  return data.signedUrl
+  if (isRemotePhotoUrl(photoPath)) {
+    return getOptimizedMemberPhotoUrl(photoPath, 'full')
+  }
+  return getOrCreateCachedSignedUrl(STORAGE_BUCKETS.MEMBER_PHOTOS, photoPath, async () => {
+    const { data, error } = await supabase.storage
+      .from(STORAGE_BUCKETS.MEMBER_PHOTOS)
+      .createSignedUrl(photoPath, 60 * 60)
+    if (error) return null
+    return data.signedUrl
+  })
 }
 
 export interface CreateMemberPayload {

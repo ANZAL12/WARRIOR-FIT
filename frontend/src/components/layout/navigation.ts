@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
+  CalendarDays,
   LayoutDashboard,
   Users,
   ScanLine,
@@ -10,12 +11,13 @@ import {
 import type { StaffPermissionKey } from '@/lib/domain/permissions'
 
 export interface NavItem {
-  id: 'overview' | 'warriors' | 'check-in' | 'accounts' | 'store' | 'settings'
+  id: 'overview' | 'warriors' | 'check-in' | 'accounts' | 'store' | 'calendar' | 'settings'
   label: string
   path: string
   icon: LucideIcon
   description: string
   requiredPermission?: StaffPermissionKey
+  showInMobileBottomNav?: boolean
 }
 
 export const PRIMARY_NAV_ITEMS: NavItem[] = [
@@ -58,6 +60,14 @@ export const PRIMARY_NAV_ITEMS: NavItem[] = [
     icon: ShoppingBag,
     description: 'Pro Shop POS, inventory & invoices',
     requiredPermission: 'can_view_store',
+  },
+  {
+    id: 'calendar',
+    label: 'Calendar',
+    path: '/calendar',
+    icon: CalendarDays,
+    description: 'Gym events, reminders & member follow-ups',
+    showInMobileBottomNav: false,
   },
   {
     id: 'settings',

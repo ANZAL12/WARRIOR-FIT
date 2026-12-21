@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
+import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { CheckInPage } from '@/features/checkin/CheckInPage'
 import { OverviewPage } from '@/features/overview/OverviewPage'
@@ -19,6 +20,7 @@ import { WarriorsPage } from '@/features/warriors/WarriorsPage'
 import { DEFAULT_STAFF_PERMISSIONS, hasPermission, type StaffPermissionKey } from '@/lib/domain/permissions'
 import type {
   AttendanceRow,
+  CalendarEventRow,
   GymExpenseRow,
   GymSettingsRow,
   GymStoreItemRow,
@@ -425,6 +427,26 @@ vi.mock('@/hooks/useWarriorData', () => {
     useStoreItemsQuery: () => mk(mockStoreItems),
     useShopSalesQuery: () => mk(mockSales),
     useNotificationsQuery: () => mk([]),
+    useCalendarEventsQuery: () =>
+      mk<CalendarEventRow[]>([
+        {
+          id: 'cal-1',
+          title: 'Equipment Servicing',
+          description: 'Check treadmill belt tension',
+          event_type: 'maintenance',
+          event_date: today,
+          event_time: '11:00',
+          all_day: false,
+          reminder_minutes_before: 15,
+          reminder_sent: false,
+          is_completed: false,
+          color: 'amber',
+          member_id: 'm-1',
+          created_by: null,
+          created_at: `${today}T08:00:00.000Z`,
+          updated_at: `${today}T08:00:00.000Z`,
+        },
+      ]),
     useRealtimeAndOfflineSync: vi.fn(),
   }
 })
@@ -715,5 +737,17 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     )
     expect(screen.queryByText('+919811110101')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /whatsapp/i })).not.toBeInTheDocument()
+  })
+
+  it('renders Calendar & Reminders month grid, selected day agenda, and add event dialog', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CalendarPage />, ['/calendar'])
+
+    expect(screen.getByRole('heading', { name: /calendar & reminders/i })).toBeInTheDocument()
+    expect(screen.getAllByText('Equipment Servicing').length).toBeGreaterThan(0)
+    expect(screen.getByText(/check treadmill belt tension/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /add event \/ reminder/i }))
+    expect(await screen.findByText(/schedule event or reminder/i)).toBeInTheDocument()
   })
 })

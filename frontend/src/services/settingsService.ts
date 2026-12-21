@@ -1,4 +1,7 @@
+import { isRemotePhotoUrl } from '@/lib/cloudinary'
 import { localDb } from '@/lib/db'
+import { clearPersistedQueryCache } from '@/lib/queryCachePersistence'
+import { clearSignedUrlCache, getOrCreateCachedSignedUrl } from '@/lib/signedUrlCache'
 import { STORAGE_BUCKETS, supabase } from '@/lib/supabase'
 import type {
   GymSettingsRow,
@@ -77,12 +80,14 @@ export async function uploadGymLogo(file: File): Promise<string> {
 }
 
 export async function getGymLogoUrl(logoPath: string | null): Promise<string | null> {
-  if (!logoPath) return null
-  const { data, error } = await supabase.storage
-    .from(STORAGE_BUCKETS.GYM_ASSETS)
-    .createSignedUrl(logoPath, 60 * 60)
-  if (error) return null
-  return data.signedUrl
+  return getOrCreateCachedSignedUrl(STORAGE_BUCKETS.GYM_ASSETS, logoPath, async () => {
+    if (!logoPath) return null
+    const { data, error } = await supabase.storage
+      .from(STORAGE_BUCKETS.GYM_ASSETS)
+      .createSignedUrl(logoPath, 60 * 60)
+    if (error) return null
+    return data.signedUrl
+  })
 }
 
 export async function fetchMembershipPlans(): Promise<MembershipPlanRow[]> {
@@ -288,7 +293,7 @@ export async function clearAllOperationalRecords(confirmationPhrase: string): Pr
 
   const photoPaths = (members ?? [])
     .map((m) => m.photo_path as string | null)
-    .filter((p): p is string => Boolean(p))
+    .filter((p): p is string => Boolean(p) && !isRemotePhotoUrl(p))
 
   const { error } = await supabase.rpc('rpc_clear_operational_records', {
     p_confirmation_phrase: confirmationPhrase,
@@ -309,4 +314,6 @@ export async function clearAllOperationalRecords(confirmationPhrase: string): Pr
     localDb.shopSaleItems.clear(),
     localDb.syncOperations.clear(),
   ])
+  clearPersistedQueryCache()
+  clearSignedUrlCache()
 }

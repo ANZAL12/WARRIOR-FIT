@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_STAFF_PERMISSIONS } from '@/lib/domain/permissions'
 import {
@@ -154,8 +154,10 @@ describe('Realtime WebSocket staff permission & access revocation sync', () => {
       </QueryClientProvider>,
     )
 
-    // Let initial SUBSCRIBED handshake microtasks settle before simulating Admin change
-    await act(async () => {})
+    // Let initial query/subscription microtasks settle before simulating Admin change
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
 
     expect(screen.getByTestId('perm-members')).toHaveTextContent('yes')
     expect(screen.getByTestId('perm-accounts')).toHaveTextContent('no')
@@ -185,8 +187,10 @@ describe('Realtime WebSocket staff permission & access revocation sync', () => {
       })
     })
 
-    expect(screen.getByTestId('perm-members')).toHaveTextContent('no')
-    expect(screen.getByTestId('perm-accounts')).toHaveTextContent('yes')
+    await waitFor(() => {
+      expect(screen.getByTestId('perm-members')).toHaveTextContent('no')
+      expect(screen.getByTestId('perm-accounts')).toHaveTextContent('yes')
+    })
 
     // 2. Database postgres_changes update restores Members access live
     const pgSettingsListener = mockChannelState.listeners.find(
@@ -207,7 +211,9 @@ describe('Realtime WebSocket staff permission & access revocation sync', () => {
       })
     })
 
-    expect(screen.getByTestId('perm-members')).toHaveTextContent('yes')
+    await waitFor(() => {
+      expect(screen.getByTestId('perm-members')).toHaveTextContent('yes')
+    })
   })
 
   it('immediately signs out a staff session when deactivated via WebSocket profiles event', async () => {

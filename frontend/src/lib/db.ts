@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
   AttendanceRow,
+  CalendarEventRow,
   GymExpenseRow,
   GymSettingsRow,
   GymStoreItemRow,
@@ -37,6 +38,7 @@ class WarriorFitDatabase extends Dexie {
   shopSaleItems!: EntityTable<ShopSaleItemRow, 'id'>
   gymSettings!: EntityTable<GymSettingsRow, 'id'>
   syncOperations!: EntityTable<LocalSyncOperation, 'operationId'>
+  calendarEvents!: EntityTable<CalendarEventRow, 'id'>
 
   constructor() {
     super('warrior_fit_local_v1')
@@ -52,6 +54,9 @@ class WarriorFitDatabase extends Dexie {
       shopSaleItems: 'id, sale_id, item_id',
       gymSettings: 'id',
       syncOperations: 'operationId, entityType, entityId, syncStatus, createdAt',
+    })
+    this.version(2).stores({
+      calendarEvents: 'id, event_date, event_type, is_completed, member_id',
     })
   }
 }

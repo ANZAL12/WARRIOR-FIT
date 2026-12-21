@@ -34,6 +34,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { isCloudinaryConfigured } from '@/lib/cloudinary'
 import { calculateBalanceDue, calculateBmi, formatCurrency } from '@/lib/domain/calculations'
 import {
   calculateExpiryDate,
@@ -547,6 +548,15 @@ export function MemberFormDialog({
 
               {cameraError && (
                 <p className="text-xs text-destructive">{cameraError}</p>
+              )}
+
+              {!isCloudinaryConfigured && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  Cloudinary photo upload is not configured yet. Add{' '}
+                  <code className="font-mono">VITE_CLOUDINARY_CLOUD_NAME</code> and{' '}
+                  <code className="font-mono">VITE_CLOUDINARY_UPLOAD_PRESET</code> to{' '}
+                  <code className="font-mono">frontend/.env</code>.
+                </p>
               )}
 
               {cameraOpen && (

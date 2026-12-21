@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { getOptimizedMemberPhotoUrl, isRemotePhotoUrl } from '@/lib/cloudinary'
+import { getCachedSignedUrl } from '@/lib/signedUrlCache'
+import { STORAGE_BUCKETS } from '@/lib/supabase'
 import { getMemberPhotoSignedUrl } from '@/services/membersService'
 import { cn } from '@/lib/utils'
 
@@ -18,21 +21,31 @@ export function MemberAvatar({
   fallbackClassName,
   onClick,
 }: MemberAvatarProps) {
-  const [signedUrl, setSignedUrl] = useState<string | null>(null)
+  const directRemoteUrl = isRemotePhotoUrl(photoPath)
+    ? getOptimizedMemberPhotoUrl(photoPath, 'avatar')
+    : null
+  const cachedInitial =
+    !directRemoteUrl && photoPath
+      ? getCachedSignedUrl(STORAGE_BUCKETS.MEMBER_PHOTOS, photoPath)
+      : null
+  const [fetched, setFetched] = useState<{ path: string; url: string | null } | null>(null)
 
   useEffect(() => {
     let active = true
-    if (!photoPath) {
-      setSignedUrl(null)
+    if (!photoPath || directRemoteUrl || cachedInitial) {
       return
     }
     void getMemberPhotoSignedUrl(photoPath).then((url) => {
-      if (active) setSignedUrl(url)
+      if (active) setFetched({ path: photoPath, url })
     })
     return () => {
       active = false
     }
-  }, [photoPath])
+  }, [photoPath, directRemoteUrl, cachedInitial])
+
+  const signedUrl = !photoPath
+    ? null
+    : directRemoteUrl ?? cachedInitial ?? (fetched?.path === photoPath ? fetched.url : null)
 
   const initials = fullName
     .split(' ')

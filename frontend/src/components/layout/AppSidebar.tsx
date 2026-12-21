@@ -14,6 +14,7 @@ const SHORT_SUBTITLES: Record<string, string> = {
   'check-in': 'Floor attendance',
   accounts: 'P&L, fees & dues',
   store: 'POS & inventory',
+  calendar: 'Events & reminders',
   settings: 'Plans & access',
 }
 
