@@ -10,7 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { cn } from '@/lib/utils'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -50,15 +49,12 @@ export function ConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
+            variant={destructive ? 'destructive' : 'default'}
             disabled={isPending || disabled}
             onClick={(e) => {
               e.preventDefault()
               void onConfirm()
             }}
-            className={cn(
-              destructive &&
-                'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-            )}
           >
             {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             {confirmLabel}

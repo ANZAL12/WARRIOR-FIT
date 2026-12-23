@@ -867,4 +867,17 @@ describe('WARRIOR FIT UI integration across all pages', () => {
       expect(removeGymLogo).toHaveBeenCalledWith('logo/gym-logo-123.webp')
     })
   })
+
+  it('renders Delete Staff confirmation action with destructive red variant', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<SettingsPage />, ['/settings'])
+
+    await user.click(screen.getByRole('tab', { name: /staff & access/i }))
+    const deleteStaffBtn = await screen.findByRole('button', { name: /delete frontdesk1/i })
+    await user.click(deleteStaffBtn)
+
+    const confirmDeleteBtn = await screen.findByRole('button', { name: /delete staff/i })
+    expect(confirmDeleteBtn).toHaveAttribute('data-variant', 'destructive')
+    expect(confirmDeleteBtn.className).toContain('bg-destructive')
+  })
 })

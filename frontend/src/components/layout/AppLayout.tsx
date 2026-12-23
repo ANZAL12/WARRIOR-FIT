@@ -1,5 +1,6 @@
 import { Outlet, matchPath, useLocation } from 'react-router-dom'
 import { WarriorLogo } from '@/components/brand/WarriorLogo'
+import { useUiStore } from '@/stores/useUiStore'
 import { cn } from '@/lib/utils'
 import { AppSidebar } from './AppSidebar'
 import { MobileBottomNav } from './MobileBottomNav'
@@ -7,10 +8,16 @@ import { TopHeader } from './TopHeader'
 
 export function AppLayout() {
   const location = useLocation()
+  const sidebarCollapsed = useUiStore((s) => s.sidebarCollapsed)
   const isMemberDetail = Boolean(matchPath('/warriors/:memberId', location.pathname))
 
   return (
-    <div className="min-h-screen flex bg-background text-foreground overflow-x-clip">
+    <div
+      className={cn(
+        'min-h-screen flex flex-col bg-background text-foreground overflow-x-clip transition-[padding] duration-200',
+        sidebarCollapsed ? 'md:pl-[88px]' : 'md:pl-64',
+      )}
+    >
       <AppSidebar />
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         <TopHeader />

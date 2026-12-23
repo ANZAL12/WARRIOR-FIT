@@ -30,7 +30,7 @@ export function AppSidebar() {
     <aside
       aria-label="Primary navigation"
       className={cn(
-        'hidden md:flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 shrink-0 h-screen sticky top-0 z-30',
+        'hidden md:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200',
         sidebarCollapsed ? 'w-[88px]' : 'w-64',
       )}
     >
