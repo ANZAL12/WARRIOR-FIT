@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import {
   CheckCircle2,
+  Download,
+  FileSpreadsheet,
+  Loader2,
   MessageCircle,
   MessageSquare,
   Phone,
@@ -45,6 +48,10 @@ import {
   type MembershipStatus,
 } from '@/lib/domain/calculations'
 import {
+  buildWarriorsDirectoryWorkbook,
+  triggerBlobDownload,
+} from '@/lib/domain/exports'
+import {
   buildMemberReminderMessage,
   buildSmsUrl,
   buildWhatsAppUrl,
@@ -52,6 +59,7 @@ import {
 import { checkInMember } from '@/services/attendanceService'
 import { useUiStore } from '@/stores/useUiStore'
 import type { BloodGroup } from '@/types/database'
+import { ImportWarriorsDialog } from './ImportWarriorsDialog'
 import { MemberFormDialog } from './MemberFormDialog'
 import { cn } from '@/lib/utils'
 
@@ -90,6 +98,8 @@ export function WarriorsPage() {
   )
   const [bloodFilter, setBloodFilter] = useState<'All' | BloodGroup>('All')
   const [addOpen, setAddOpen] = useState(() => searchParams.get('new') === '1')
+  const [importOpen, setImportOpen] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
   const [checkingInId, setCheckingInId] = useState<string | null>(null)
 
   const membersQuery = useMembersQuery(false)
@@ -190,6 +200,33 @@ export function WarriorsPage() {
     }
   }
 
+  const canExportWarriors = can('can_export_backups') && can('can_view_member_details')
+
+  const handleExportWarriors = async () => {
+    if (members.length === 0) {
+      toast.error('No warriors available to export.')
+      return
+    }
+    setIsExporting(true)
+    try {
+      const bytes = await buildWarriorsDirectoryWorkbook({
+        gymSettings: settingsQuery.data ?? null,
+        members,
+        plans,
+      })
+      const blob = new Blob([bytes.buffer as ArrayBuffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      const filename = `warrior-fit-warriors-${format(new Date(), 'yyyy-MM-dd')}.xlsx`
+      triggerBlobDownload(blob, filename)
+      toast.success(`Exported ${members.length} warrior${members.length === 1 ? '' : 's'} to ${filename}`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to export warriors Excel')
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
   if (membersQuery.isLoading) {
     return (
       <div className="space-y-6">
@@ -229,11 +266,36 @@ export function WarriorsPage() {
         title="Warriors"
         description={`${members.length} registered warrior${members.length === 1 ? '' : 's'}`}
         actions={
-          can('can_manage_members') ? (
-            <Button size="sm" onClick={() => setAddOpen(true)}>
-              <UserPlus className="mr-1.5 h-4 w-4" />
-              Add Warrior
-            </Button>
+          canExportWarriors || can('can_manage_members') ? (
+            <>
+              {canExportWarriors && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={isExporting || members.length === 0}
+                  onClick={() => void handleExportWarriors()}
+                >
+                  {isExporting ? (
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-1.5 h-4 w-4" />
+                  )}
+                  Export Excel
+                </Button>
+              )}
+              {can('can_manage_members') && (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+                    <FileSpreadsheet className="mr-1.5 h-4 w-4" />
+                    Import Excel
+                  </Button>
+                  <Button size="sm" onClick={() => setAddOpen(true)}>
+                    <UserPlus className="mr-1.5 h-4 w-4" />
+                    Add Warrior
+                  </Button>
+                </>
+              )}
+            </>
           ) : undefined
         }
       />
@@ -335,10 +397,18 @@ export function WarriorsPage() {
                   Reset Filters
                 </Button>
               )}
-              <Button size="sm" onClick={() => setAddOpen(true)}>
-                <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-                {members.length === 0 ? 'Register First Warrior' : 'Add Warrior'}
-              </Button>
+              {can('can_manage_members') && members.length === 0 && (
+                <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                  <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />
+                  Import Excel
+                </Button>
+              )}
+              {can('can_manage_members') && (
+                <Button size="sm" onClick={() => setAddOpen(true)}>
+                  <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                  {members.length === 0 ? 'Register First Warrior' : 'Add Warrior'}
+                </Button>
+              )}
             </>
           }
         />
@@ -474,6 +544,19 @@ export function WarriorsPage() {
         plans={plans}
         currencySymbol={currencySymbol}
         onSaved={async () => {
+          await queryClient.invalidateQueries({ queryKey: ['members'] })
+          await queryClient.invalidateQueries({ queryKey: ['payment_records'] })
+          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.plans })
+        }}
+      />
+
+      <ImportWarriorsDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        plans={plans}
+        existingMembers={members}
+        currencySymbol={currencySymbol}
+        onImported={async () => {
           await queryClient.invalidateQueries({ queryKey: ['members'] })
           await queryClient.invalidateQueries({ queryKey: ['payment_records'] })
           await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.plans })

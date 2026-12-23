@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildAccountsCsvRows,
   buildSevenSectionBackupWorkbook,
+  buildWarriorsDirectoryWorkbook,
   generateUtf8BomCsv,
 } from '../exports'
 
@@ -231,5 +232,79 @@ describe('Financial & Backup exports', () => {
     expect(accountsCsv).toContain('Fee Receipt,2026-12-01,RCP-1001,m1,UPI,3000')
     expect(accountsCsv).toContain('Expense,2026-12-05,Electricity/Bills,Electricity,Expense,-1000')
     expect(accountsCsv).toContain('Store Sale (completed),2026-12-10,INV-1001,Aarav Sharma,Cash,2000,600')
+  })
+
+  it('generates a complete Warriors Directory Excel workbook with BMI, financial totals, and summary', async () => {
+    const bytes = await buildWarriorsDirectoryWorkbook({
+      gymSettings: null,
+      plans: [
+        {
+          id: 'p1',
+          name: 'Quarterly Warrior',
+          duration_months: 3,
+          default_fee: 4000,
+          description: null,
+          features: [],
+          is_active: true,
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T00:00:00Z',
+        },
+      ],
+      members: [
+        {
+          id: 'm1',
+          member_code: 'WF-101',
+          full_name: 'Aarav Sharma',
+          phone_number: '+919876543210',
+          email: 'aarav@example.com',
+          photo_path: null,
+          blood_group: 'O+',
+          gender: 'Male',
+          age: 26,
+          height_cm: 175,
+          weight_kg: 72,
+          batch_timing: 'Morning',
+          trainer_id: null,
+          locker_number: null,
+          emergency_contact: 'Rajesh (+919800001111)',
+          notes: 'Morning strength',
+          membership_plan_id: 'p1',
+          start_date: '2026-12-01',
+          end_date: '2027-03-01',
+          total_fee: 4000,
+          paid_amount: 3000,
+          payment_method: 'UPI',
+          is_active: true,
+          is_frozen: false,
+          freeze_start_date: null,
+          freeze_end_date: null,
+          frozen_days_requested: 0,
+          freeze_reason: null,
+          total_frozen_days: 0,
+          archived_at: null,
+          created_at: '2026-12-01T00:00:00Z',
+          updated_at: '2026-12-01T00:00:00Z',
+        },
+      ],
+    })
+
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(bytes.buffer as ArrayBuffer)
+    expect(wb.worksheets.map((s) => s.name)).toEqual(['Warriors Directory', 'Summary'])
+
+    const dir = wb.getWorksheet('Warriors Directory')!
+    const headerRow = dir.getRow(1).values as Array<string | undefined>
+    expect(headerRow).toContain('Member Code')
+    expect(headerRow).toContain('BMI')
+    expect(headerRow).toContain('Balance Due')
+    expect(headerRow).toContain('Emergency Contact')
+
+    const dataRow = dir.getRow(2)
+    expect(dataRow.getCell(1).value).toBe('WF-101')
+    expect(dataRow.getCell(2).value).toBe('Aarav Sharma')
+    expect(dataRow.getCell(10).value).toBe(23.5)
+    expect(dataRow.getCell(11).value).toBe('Normal')
+    expect(dataRow.getCell(19).value).toBe(1000)
+    expect(dataRow.getCell(26).value).toBe('Rajesh (+919800001111)')
   })
 })

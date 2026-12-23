@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import {
-  AlertTriangle,
   DatabaseBackup,
   Dumbbell,
   Edit3,
@@ -10,7 +9,6 @@ import {
   Plus,
   RefreshCw,
   Share2,
-  ShieldAlert,
   Trash2,
   Upload,
   Users,
@@ -60,7 +58,6 @@ import {
 import { buildWhatsAppUrl, shareTextOrFallback } from '@/lib/domain/templates'
 import { discardSyncOperation, listSyncOperations, processSyncQueue } from '@/lib/sync'
 import {
-  clearAllOperationalRecords,
   deleteMembershipPlan,
   deleteTrainerSafely,
   getGymLogoUrl,
@@ -72,8 +69,6 @@ import {
   upsertTrainer,
 } from '@/services/settingsService'
 import type { MembershipPlanRow, TrainerRow } from '@/types/database'
-
-const CLEAR_CONFIRM_PHRASE = 'CLEAR ALL WARRIOR FIT RECORDS'
 
 export function SettingsPage() {
   const queryClient = useQueryClient()
@@ -148,13 +143,10 @@ export function SettingsPage() {
   const [deletingTrainer, setDeletingTrainer] = useState<TrainerRow | null>(null)
   const [isSavingTrainer, setIsSavingTrainer] = useState(false)
 
-  // Backup & Sync & Clear state
+  // Backup & Sync state
   const [isExportingBackup, setIsExportingBackup] = useState(false)
   const [syncOps, setSyncOps] = useState<LocalSyncOperation[]>([])
   const [isSyncingNow, setIsSyncingNow] = useState(false)
-  const [clearDialogOpen, setClearDialogOpen] = useState(false)
-  const [clearPhrase, setClearPhrase] = useState('')
-  const [isClearing, setIsClearing] = useState(false)
 
   const loadSyncOps = async () => {
     const list = await listSyncOperations()
@@ -419,22 +411,6 @@ export function SettingsPage() {
       )
     } finally {
       setIsSyncingNow(false)
-    }
-  }
-
-  const handleClearAllRecords = async () => {
-    setIsClearing(true)
-    try {
-      await clearAllOperationalRecords(clearPhrase)
-      toast.success('All operational records cleared (gym settings & admin accounts preserved)')
-      setClearPhrase('')
-      setClearDialogOpen(false)
-      await queryClient.invalidateQueries()
-      await loadSyncOps()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to clear operational records')
-    } finally {
-      setIsClearing(false)
     }
   }
 
@@ -914,26 +890,6 @@ export function SettingsPage() {
               )}
             </CardContent>
           </Card>
-
-          <Card className="border-destructive/40 bg-destructive/5">
-            <CardHeader>
-              <CardTitle className="text-base text-destructive flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4" />
-                Clear All Operational Records
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Permanently wipes members, attendance, payments, expenses, store inventory, and
-                sales (including Storage photos). Gym settings, staff profiles, and audit logs are
-                preserved.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button variant="destructive" size="sm" onClick={() => setClearDialogOpen(true)}>
-                <AlertTriangle className="mr-1.5 h-4 w-4" />
-                Clear All Records
-              </Button>
-            </CardContent>
-          </Card>
         </TabsContent>
       </Tabs>
 
@@ -1097,30 +1053,6 @@ export function SettingsPage() {
         destructive
         onConfirm={handleDeleteTrainer}
       />
-
-      <ConfirmDialog
-        open={clearDialogOpen}
-        onOpenChange={setClearDialogOpen}
-        title="Confirm Clear All Operational Records"
-        description={
-          <>
-            Type <code className="font-mono font-semibold">{CLEAR_CONFIRM_PHRASE}</code> below to
-            permanently wipe all members, attendance, payments, expenses, inventory, and sales.
-          </>
-        }
-        confirmLabel="Wipe Operational Records"
-        destructive
-        isPending={isClearing}
-        disabled={clearPhrase !== CLEAR_CONFIRM_PHRASE}
-        onConfirm={handleClearAllRecords}
-      >
-        <Input
-          value={clearPhrase}
-          onChange={(e) => setClearPhrase(e.target.value)}
-          placeholder={CLEAR_CONFIRM_PHRASE}
-          className="font-mono text-xs"
-        />
-      </ConfirmDialog>
     </div>
   )
 }

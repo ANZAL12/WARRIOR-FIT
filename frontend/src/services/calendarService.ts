@@ -1,4 +1,5 @@
 import { localDb } from '@/lib/db'
+import { getReminderTriggerTime } from '@/lib/domain/calendar'
 import { supabase } from '@/lib/supabase'
 import type {
   CalendarEventColor,
@@ -50,18 +51,29 @@ export async function fetchCalendarEvents(): Promise<CalendarEventRow[]> {
 export async function upsertCalendarEvent(
   input: UpsertCalendarEventInput,
 ): Promise<CalendarEventRow> {
+  const cleanTime = input.all_day ? null : input.event_time || null
+  const reminderTrigger = getReminderTriggerTime({
+    event_date: input.event_date,
+    event_time: cleanTime,
+    all_day: input.all_day,
+    reminder_minutes_before: input.reminder_minutes_before,
+  })
+  const reminderAtIso = reminderTrigger ? reminderTrigger.toISOString() : null
+
   const payload = {
     title: input.title.trim(),
     description: input.description?.trim() || null,
     event_type: input.event_type,
     event_date: input.event_date,
-    event_time: input.all_day ? null : input.event_time || null,
+    event_time: cleanTime,
     all_day: input.all_day,
     reminder_minutes_before: input.reminder_minutes_before,
+    reminder_at: reminderAtIso,
     color: input.color,
     member_id: input.member_id || null,
   }
 
+  let savedRow: CalendarEventRow
   if (input.id) {
     const { data, error } = await supabase
       .from('calendar_events')
@@ -74,23 +86,30 @@ export async function upsertCalendarEvent(
       .select('*')
       .single()
     if (error) throw new Error(error.message)
-    const row = data as CalendarEventRow
-    await localDb.calendarEvents.put(row)
-    return row
+    savedRow = data as CalendarEventRow
+  } else {
+    const { data, error } = await supabase
+      .from('calendar_events')
+      .insert({
+        ...payload,
+        created_by: input.created_by ?? null,
+      })
+      .select('*')
+      .single()
+    if (error) throw new Error(error.message)
+    savedRow = data as CalendarEventRow
   }
 
-  const { data, error } = await supabase
-    .from('calendar_events')
-    .insert({
-      ...payload,
-      created_by: input.created_by ?? null,
-    })
-    .select('*')
-    .single()
-  if (error) throw new Error(error.message)
-  const row = data as CalendarEventRow
-  await localDb.calendarEvents.put(row)
-  return row
+  await localDb.calendarEvents.put(savedRow)
+
+  // If reminder time is already due (or within 60s), kick background push dispatcher immediately
+  if (reminderTrigger && reminderTrigger.getTime() <= Date.now() + 60_000) {
+    void supabase.functions
+      .invoke('web-push', { body: { action: 'dispatch_due' } })
+      .catch(() => undefined)
+  }
+
+  return savedRow
 }
 
 export async function setCalendarEventCompleted(

@@ -263,6 +263,7 @@ export interface CalendarEventRow {
   event_time: string | null
   all_day: boolean
   reminder_minutes_before: number | null
+  reminder_at?: string | null
   reminder_sent: boolean
   is_completed: boolean
   color: CalendarEventColor

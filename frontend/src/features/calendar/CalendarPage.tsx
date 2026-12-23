@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   addMonths,
   format,
@@ -9,6 +9,7 @@ import {
 } from 'date-fns'
 import {
   Bell,
+  BellOff,
   BellRing,
   CalendarDays,
   Check,
@@ -16,7 +17,10 @@ import {
   ChevronRight,
   Clock,
   Edit2,
+  Loader2,
   Plus,
+  Send,
+  Smartphone,
   Trash2,
   User,
 } from 'lucide-react'
@@ -48,6 +52,13 @@ import {
   formatReminderLeadLabel,
   type MemberExpiryMarker,
 } from '@/lib/domain/calendar'
+import {
+  disableDevicePushNotifications,
+  enableDevicePushNotifications,
+  getActivePushSubscription,
+  getDevicePushEnvironment,
+  sendTestPushNotification,
+} from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import {
   deleteCalendarEvent,
@@ -70,11 +81,14 @@ export function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(() => new Date())
   const [selectedDateStr, setSelectedDateStr] = useState(todayStr)
   const [showExpiries, setShowExpiries] = useState(true)
-  const [notifPerm, setNotifPerm] = useState<string>(() =>
-    typeof window !== 'undefined' && 'Notification' in window
-      ? window.Notification.permission
-      : 'unsupported',
-  )
+  const [pushEnv, setPushEnv] = useState(() => getDevicePushEnvironment())
+  const [hasPushSub, setHasPushSub] = useState(false)
+  const [isUpdatingPush, setIsUpdatingPush] = useState(false)
+  const [isSendingTestPush, setIsSendingTestPush] = useState(false)
+
+  useEffect(() => {
+    void getActivePushSubscription().then((sub) => setHasPushSub(Boolean(sub)))
+  }, [])
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<CalendarEventRow | null>(null)
@@ -165,18 +179,45 @@ export function CalendarPage() {
     }
   }
 
-  const handleEnableBrowserNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return
+  const handleEnablePushNotifications = async () => {
+    setIsUpdatingPush(true)
     try {
-      const result = await window.Notification.requestPermission()
-      setNotifPerm(result)
-      if (result === 'granted') {
-        toast.success('Browser reminder alerts enabled')
+      const sub = await enableDevicePushNotifications()
+      setPushEnv(getDevicePushEnvironment())
+      setHasPushSub(Boolean(sub) || getDevicePushEnvironment().permission === 'granted')
+      toast.success('Push reminder alerts enabled for this device!')
+    } catch (err) {
+      setPushEnv(getDevicePushEnvironment())
+      toast.error(err instanceof Error ? err.message : 'Unable to enable push notifications')
+    } finally {
+      setIsUpdatingPush(false)
+    }
+  }
+
+  const handleDisablePushNotifications = async () => {
+    setIsUpdatingPush(true)
+    try {
+      await disableDevicePushNotifications()
+      setHasPushSub(false)
+      toast.success('Push alerts disabled on this device')
+    } finally {
+      setIsUpdatingPush(false)
+    }
+  }
+
+  const handleSendTestPush = async () => {
+    setIsSendingTestPush(true)
+    try {
+      const res = await sendTestPushNotification()
+      if (res.sent > 0) {
+        toast.success('Test notification pushed to your device')
       } else {
-        toast.info('Browser notifications blocked — in-app & bell reminders remain active')
+        toast.info('Subscription saved, but no active endpoint acknowledged delivery')
       }
-    } catch {
-      // Ignore permission prompt errors
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to send test push notification')
+    } finally {
+      setIsSendingTestPush(false)
     }
   }
 
@@ -200,11 +241,56 @@ export function CalendarPage() {
         description="Schedule gym events, trainer sessions, equipment maintenance, and member follow-up reminders."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {notifPerm === 'default' && (
-              <Button variant="outline" size="sm" onClick={handleEnableBrowserNotifications}>
-                <BellRing className="mr-1.5 h-3.5 w-3.5 text-brand-amber" />
-                Enable Alerts
-              </Button>
+            {pushEnv.permission === 'granted' && hasPushSub ? (
+              <>
+                <Badge
+                  variant="outline"
+                  className="h-8 px-2.5 border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 gap-1.5"
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  Push Active
+                </Badge>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isSendingTestPush}
+                  onClick={() => void handleSendTestPush()}
+                >
+                  {isSendingTestPush ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Send className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  Test Alert
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Disable device push alerts"
+                  disabled={isUpdatingPush}
+                  onClick={() => void handleDisablePushNotifications()}
+                >
+                  <BellOff className="h-4 w-4 text-muted-foreground" />
+                </Button>
+              </>
+            ) : (
+              pushEnv.permission !== 'denied' &&
+              !(pushEnv.isIos && !pushEnv.isStandalone) &&
+              pushEnv.supportsNotifications && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={isUpdatingPush}
+                  onClick={() => void handleEnablePushNotifications()}
+                >
+                  {isUpdatingPush ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <BellRing className="mr-1.5 h-3.5 w-3.5 text-brand-amber" />
+                  )}
+                  Enable Push Alerts
+                </Button>
+              )
             )}
             <Button size="sm" onClick={() => openCreateForDate(selectedDateStr)}>
               <Plus className="mr-1.5 h-4 w-4" />
@@ -213,6 +299,28 @@ export function CalendarPage() {
           </div>
         }
       />
+
+      {pushEnv.isIos && !pushEnv.isStandalone && (
+        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2.5">
+          <Smartphone className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+          <p>
+            <strong>iPhone / iPad Push Notifications:</strong> Tap Safari&apos;s{' '}
+            <strong>Share</strong> button &rarr; <strong>Add to Home Screen</strong>, then open{' '}
+            <strong>WARRIOR FIT</strong> from your Home Screen icon to enable lock-screen reminders.
+          </p>
+        </div>
+      )}
+
+      {pushEnv.permission === 'denied' && (
+        <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground flex items-start gap-2.5">
+          <BellOff className="h-4 w-4 shrink-0 mt-0.5" />
+          <p>
+            Notifications are currently blocked in your browser or device settings. Enable
+            notifications for WARRIOR FIT in Chrome/Safari settings to receive lock-screen reminder
+            alerts.
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-12">
         {/* Monthly Interactive Grid */}

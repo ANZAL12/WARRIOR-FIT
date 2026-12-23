@@ -8,6 +8,7 @@ import {
   type StaffPermissionKey,
 } from '@/lib/domain/permissions'
 import { localDb } from '@/lib/db'
+import { showAppNotification, syncExistingPushSubscription } from '@/lib/pushNotifications'
 import {
   STAFF_ACCESS_EVENT,
   WARRIOR_REALTIME_CHANNEL,
@@ -373,25 +374,18 @@ export function useRealtimeAndOfflineSync() {
           toast.info(`Reminder: ${ev.title}`, {
             description: ev.description || `Scheduled for ${ev.event_date}${ev.event_time ? ` at ${ev.event_time}` : ''}`,
           })
-          if (
-            typeof window !== 'undefined' &&
-            'Notification' in window &&
-            window.Notification.permission === 'granted'
-          ) {
-            try {
-              new window.Notification(`WARRIOR FIT — ${ev.title}`, {
-                body: ev.description || `Scheduled for ${ev.event_date}`,
-                icon: '/icons/spartan-mark.svg',
-              })
-            } catch {
-              // Ignore browser notification errors in restricted contexts
-            }
-          }
+          void showAppNotification(`WARRIOR FIT — ${ev.title}`, {
+            body: ev.description || `Scheduled for ${ev.event_date}${ev.event_time ? ` at ${ev.event_time}` : ''}`,
+            tag: `wf-reminder-${ev.id}`,
+            url: '/calendar',
+          })
           void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notifications })
           void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.calendarEvents })
         }
       }
     }
+
+    void syncExistingPushSubscription()
 
     const reminderTimer = setInterval(() => {
       void checkDueReminders()

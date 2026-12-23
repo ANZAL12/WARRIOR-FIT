@@ -471,6 +471,16 @@ vi.mock('@/services/membersService', async (importOriginal) => {
   return {
     ...actual,
     getMemberPhotoSignedUrl: vi.fn().mockResolvedValue(null),
+    createMemberWithPayment: vi.fn().mockImplementation(async (payload) => ({
+      member: {
+        ...mockMembers[0],
+        id: 'imported-1',
+        member_code: 'WF-201',
+        full_name: payload.full_name,
+        phone_number: payload.phone_number,
+      },
+      payment: null,
+    })),
   }
 })
 
@@ -754,5 +764,72 @@ describe('WARRIOR FIT UI integration across all pages', () => {
 
     await user.click(screen.getByRole('button', { name: /add event \/ reminder/i }))
     expect(await screen.findByText(/schedule event or reminder/i)).toBeInTheDocument()
+  })
+
+  it('opens Import Warriors Excel dialog from Warriors page and imports valid CSV rows', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+
+    const importBtn = screen.getByRole('button', { name: /import excel/i })
+    await user.click(importBtn)
+
+    expect(await screen.findByText(/import warriors from excel/i)).toBeInTheDocument()
+
+    const csvContent = [
+      'Full Name,Phone Number,Blood Group,Gender,Plan,Total Fee,Paid Amount,Payment Method',
+      'Karan Verma,+919877776655,B+,Male,Quarterly Warrior,4000,1500,UPI',
+    ].join('\n')
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+    const file = new File([csvContent], 'warriors.csv', { type: 'text/csv' })
+    Object.defineProperty(file, 'text', { value: async () => csvContent })
+
+    await user.upload(fileInput, file)
+
+    expect(await screen.findByText('Karan Verma')).toBeInTheDocument()
+    const confirmImportBtn = screen.getByRole('button', { name: /import 1 warrior$/i })
+    await user.click(confirmImportBtn)
+
+    const { createMemberWithPayment } = await import('@/services/membersService')
+    await waitFor(() => {
+      expect(createMemberWithPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          full_name: 'Karan Verma',
+          phone_number: '+919877776655',
+          blood_group: 'B+',
+          paid_amount: 1500,
+          payment_method: 'UPI',
+        }),
+      )
+    })
+  })
+
+  it('shows Export Excel on Warriors page for Admin and hides it for Staff without export/detail access', async () => {
+    const user = userEvent.setup()
+    if (!URL.createObjectURL) {
+      Object.defineProperty(URL, 'createObjectURL', { writable: true, value: vi.fn(() => 'blob:mock') })
+    } else {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock')
+    }
+    if (!URL.revokeObjectURL) {
+      Object.defineProperty(URL, 'revokeObjectURL', { writable: true, value: vi.fn() })
+    }
+    const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+    const exportBtn = screen.getByRole('button', { name: /export excel/i })
+    expect(exportBtn).toBeEnabled()
+    await user.click(exportBtn)
+
+    await waitFor(() => {
+      expect(anchorClickSpy).toHaveBeenCalled()
+    })
+    anchorClickSpy.mockRestore()
+    cleanup()
+
+    mockHooks.role = 'staff'
+    mockHooks.staffDetailsAllowed = false
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+    expect(screen.queryByRole('button', { name: /export excel/i })).not.toBeInTheDocument()
   })
 })

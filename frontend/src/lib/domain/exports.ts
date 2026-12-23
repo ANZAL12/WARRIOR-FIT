@@ -12,6 +12,7 @@ import type {
 } from '@/types/database'
 import {
   calculateBalanceDue,
+  calculateBmi,
   calculateFinancialSummary,
   calculateMembershipStatus,
 } from './calculations'
@@ -456,4 +457,134 @@ export async function saveWorkbookToFolder(
   })
   triggerBlobDownload(blob, filename)
   return 'download'
+}
+
+export async function buildWarriorsDirectoryWorkbook(input: {
+  gymSettings: GymSettingsRow | null
+  members: MemberRow[]
+  plans: MembershipPlanRow[]
+}): Promise<Uint8Array> {
+  const ExcelJS = (await import('exceljs')).default
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = input.gymSettings?.gym_name ?? 'WARRIOR FIT'
+  workbook.created = new Date()
+
+  const planNameById = new Map(input.plans.map((p) => [p.id, p.name]))
+
+  let activeCount = 0
+  let expiringCount = 0
+  let frozenCount = 0
+  let expiredCount = 0
+  let totalFeeSum = 0
+  let totalPaidSum = 0
+  let totalDueSum = 0
+
+  const directorySheet = workbook.addWorksheet('Warriors Directory')
+  directorySheet.columns = [
+    { header: 'Member Code', key: 'member_code', width: 14 },
+    { header: 'Full Name', key: 'full_name', width: 24 },
+    { header: 'Phone Number', key: 'phone_number', width: 18 },
+    { header: 'Email', key: 'email', width: 24 },
+    { header: 'Blood Group', key: 'blood_group', width: 13 },
+    { header: 'Gender', key: 'gender', width: 11 },
+    { header: 'Age', key: 'age', width: 8 },
+    { header: 'Height (cm)', key: 'height_cm', width: 12 },
+    { header: 'Weight (kg)', key: 'weight_kg', width: 12 },
+    { header: 'BMI', key: 'bmi', width: 9 },
+    { header: 'BMI Category', key: 'bmi_category', width: 15 },
+    { header: 'Status', key: 'status', width: 15 },
+    { header: 'Plan', key: 'plan', width: 22 },
+    { header: 'Start Date', key: 'start_date', width: 14 },
+    { header: 'End Date', key: 'end_date', width: 14 },
+    { header: 'Days Remaining', key: 'days_remaining', width: 15 },
+    { header: 'Total Fee', key: 'total_fee', width: 12 },
+    { header: 'Paid Amount', key: 'paid_amount', width: 13 },
+    { header: 'Balance Due', key: 'balance_due', width: 13 },
+    { header: 'Payment Method', key: 'payment_method', width: 16 },
+    { header: 'Is Frozen', key: 'is_frozen', width: 10 },
+    { header: 'Freeze Start Date', key: 'freeze_start_date', width: 16 },
+    { header: 'Freeze End Date', key: 'freeze_end_date', width: 16 },
+    { header: 'Freeze Reason', key: 'freeze_reason', width: 22 },
+    { header: 'Total Frozen Days', key: 'total_frozen_days', width: 16 },
+    { header: 'Emergency Contact', key: 'emergency_contact', width: 24 },
+    { header: 'Notes', key: 'notes', width: 32 },
+    { header: 'Joined At', key: 'created_at', width: 19 },
+  ]
+
+  directorySheet.addRows(
+    input.members.map((m) => {
+      const summary = calculateMembershipStatus(m)
+      const bmi = calculateBmi(m.weight_kg, m.height_cm)
+
+      if (summary.status === 'Active') activeCount += 1
+      else if (summary.status === 'Expiring Soon') expiringCount += 1
+      else if (summary.status === 'Frozen') frozenCount += 1
+      else if (summary.status === 'Expired') expiredCount += 1
+
+      totalFeeSum += Number(m.total_fee)
+      totalPaidSum += Number(m.paid_amount)
+      totalDueSum += summary.balanceDue
+
+      return {
+        member_code: m.member_code,
+        full_name: m.full_name,
+        phone_number: m.phone_number,
+        email: m.email ?? '',
+        blood_group: m.blood_group,
+        gender: m.gender,
+        age: m.age ?? '',
+        height_cm: m.height_cm ?? '',
+        weight_kg: m.weight_kg ?? '',
+        bmi: bmi ? bmi.bmi : '',
+        bmi_category: bmi ? bmi.category : '',
+        status: m.archived_at ? 'Archived' : summary.status,
+        plan: m.membership_plan_id ? (planNameById.get(m.membership_plan_id) ?? 'Custom') : 'No Plan',
+        start_date: m.start_date,
+        end_date: m.end_date,
+        days_remaining:
+          summary.status === 'Frozen' ? summary.freezeDaysRemaining : summary.daysRemaining,
+        total_fee: Number(m.total_fee),
+        paid_amount: Number(m.paid_amount),
+        balance_due: summary.balanceDue,
+        payment_method: m.payment_method ?? '',
+        is_frozen: m.is_frozen ? 'Yes' : 'No',
+        freeze_start_date: m.freeze_start_date ?? '',
+        freeze_end_date: m.freeze_end_date ?? '',
+        freeze_reason: m.freeze_reason ?? '',
+        total_frozen_days: m.total_frozen_days ?? 0,
+        emergency_contact: m.emergency_contact ?? '',
+        notes: m.notes ?? '',
+        created_at: format(new Date(m.created_at), 'yyyy-MM-dd HH:mm'),
+      }
+    }),
+  )
+
+  directorySheet.views = [{ state: 'frozen', ySplit: 1 }]
+  directorySheet.autoFilter = 'A1:AB1'
+
+  const summarySheet = workbook.addWorksheet('Summary')
+  summarySheet.columns = [
+    { header: 'Metric / Metadata', key: 'metric', width: 28 },
+    { header: 'Value', key: 'value', width: 26 },
+  ]
+  summarySheet.addRows([
+    { metric: 'Gym Name', value: input.gymSettings?.gym_name ?? 'WARRIOR FIT' },
+    { metric: 'Exported At', value: format(new Date(), 'yyyy-MM-dd HH:mm:ss') },
+    { metric: 'Currency', value: input.gymSettings?.currency_code ?? 'INR' },
+    { metric: 'Total Warriors', value: input.members.length },
+    { metric: 'Active', value: activeCount },
+    { metric: 'Expiring Soon', value: expiringCount },
+    { metric: 'Frozen', value: frozenCount },
+    { metric: 'Expired', value: expiredCount },
+    { metric: 'Total Fee Billed', value: totalFeeSum },
+    { metric: 'Total Paid', value: totalPaidSum },
+    { metric: 'Total Balance Due', value: totalDueSum },
+  ])
+
+  for (const sheet of workbook.worksheets) {
+    sheet.getRow(1).font = { bold: true }
+  }
+
+  const buffer = await workbook.xlsx.writeBuffer()
+  return new Uint8Array(buffer)
 }
