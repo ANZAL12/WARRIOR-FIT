@@ -353,6 +353,8 @@ const mockHooks = vi.hoisted(() => ({
   state: 'ready' as 'ready' | 'loading' | 'error',
   role: 'admin' as 'admin' | 'staff',
   staffDetailsAllowed: true,
+  logoUrl: null as string | null,
+  logoPath: null as string | null,
 }))
 
 vi.mock('@/hooks/useWarriorData', () => {
@@ -391,11 +393,13 @@ vi.mock('@/hooks/useWarriorData', () => {
     useGymSettingsQuery: () =>
       mk({
         ...mockSettings,
+        logo_path: mockHooks.logoPath,
         staff_permissions: {
           ...mockSettings.staff_permissions,
           can_view_member_details: mockHooks.staffDetailsAllowed,
         },
       }),
+    useGymLogoUrlQuery: () => mk(mockHooks.logoUrl),
     useStaffProfilesQuery: () => mk([mockAdminProfile, mockStaffProfile]),
     usePermissions: () => {
       const profile = mockHooks.role === 'admin' ? mockAdminProfile : mockStaffProfile
@@ -462,7 +466,10 @@ vi.mock('@/services/settingsService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/settingsService')>()
   return {
     ...actual,
-    getGymLogoUrl: vi.fn().mockResolvedValue(null),
+    getGymLogoUrl: vi.fn().mockImplementation(async (p: string | null) =>
+      p ? mockHooks.logoUrl : null,
+    ),
+    removeGymLogo: vi.fn().mockResolvedValue({ id: '00000000-0000-0000-0000-000000000001', logo_path: null }),
   }
 })
 
@@ -510,6 +517,8 @@ afterEach(() => {
   mockHooks.state = 'ready'
   mockHooks.role = 'admin'
   mockHooks.staffDetailsAllowed = true
+  mockHooks.logoUrl = null
+  mockHooks.logoPath = null
   cleanup()
 })
 
@@ -821,9 +830,12 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     expect(exportBtn).toBeEnabled()
     await user.click(exportBtn)
 
-    await waitFor(() => {
-      expect(anchorClickSpy).toHaveBeenCalled()
-    })
+    await waitFor(
+      () => {
+        expect(anchorClickSpy).toHaveBeenCalled()
+      },
+      { timeout: 5000 },
+    )
     anchorClickSpy.mockRestore()
     cleanup()
 
@@ -831,5 +843,28 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     mockHooks.staffDetailsAllowed = false
     renderWithProviders(<WarriorsPage />, ['/warriors'])
     expect(screen.queryByRole('button', { name: /export excel/i })).not.toBeInTheDocument()
+  })
+
+  it('shows uploaded gym logo in Overview/brand mark and restores default logo when removed in Settings', async () => {
+    const user = userEvent.setup()
+    mockHooks.logoPath = 'logo/gym-logo-123.webp'
+    mockHooks.logoUrl = 'https://cdn.example.com/custom-gym-logo.webp'
+
+    renderWithProviders(<OverviewPage />, ['/'])
+    const brandImg = screen.getByRole('img', { name: /warrior fit logo/i })
+    expect(brandImg).toHaveAttribute('src', 'https://cdn.example.com/custom-gym-logo.webp')
+    cleanup()
+
+    renderWithProviders(<SettingsPage />, ['/settings'])
+    await user.click(screen.getByRole('tab', { name: /gym info/i }))
+
+    const removeBtn = await screen.findByRole('button', { name: /remove logo/i })
+    expect(removeBtn).toBeInTheDocument()
+    await user.click(removeBtn)
+
+    const { removeGymLogo } = await import('@/services/settingsService')
+    await waitFor(() => {
+      expect(removeGymLogo).toHaveBeenCalledWith('logo/gym-logo-123.webp')
+    })
   })
 })

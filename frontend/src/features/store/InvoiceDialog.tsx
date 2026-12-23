@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { formatCurrency } from '@/lib/domain/calculations'
-import { usePermissions } from '@/hooks/useWarriorData'
+import { useGymLogoUrlQuery, usePermissions } from '@/hooks/useWarriorData'
 import {
   buildInvoiceShareText,
   buildWhatsAppUrl,
@@ -42,6 +42,7 @@ export function buildPrintableInvoiceHtml(
   sale: ShopSaleWithItems,
   gymSettings: GymSettingsRow | null,
   hideCustomerPhone = false,
+  logoUrl?: string | null,
 ): string {
   const gymName = gymSettings?.gym_name ?? 'WARRIOR FIT'
   const tagline = gymSettings?.tagline ?? 'Train. Track. Grow.'
@@ -51,7 +52,9 @@ export function buildPrintableInvoiceHtml(
   const totalUnits = sale.items.reduce((sum, it) => sum + it.quantity, 0)
   const isVoided = sale.status === 'voided'
 
-  const spartanSvg = `
+  const brandMarkHtml = logoUrl
+    ? `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(gymName)} logo" style="width:42px;height:42px;object-fit:contain;border-radius:8px;flex-shrink:0;" />`
+    : `
     <svg viewBox="0 0 64 64" width="42" height="42" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
       <rect width="64" height="64" rx="14" fill="#09090B" />
       <rect x="2" y="2" width="60" height="60" rx="12" stroke="#10B981" stroke-opacity="0.45" stroke-width="2" fill="none" />
@@ -309,7 +312,7 @@ export function buildPrintableInvoiceHtml(
     <div class="sheet">
       <div class="header">
         <div class="brand">
-          ${spartanSvg}
+          ${brandMarkHtml}
           <div>
             <h1 class="brand-name">${escapeHtml(gymName)}</h1>
             <p class="brand-tagline">${escapeHtml(tagline)}</p>
@@ -393,6 +396,7 @@ export function InvoiceDialog({
   gymSettings,
 }: InvoiceDialogProps) {
   const { can } = usePermissions()
+  const gymLogoQuery = useGymLogoUrlQuery()
   if (!sale) return null
 
   const hideCustomerPhone = Boolean(sale.member_id && !can('can_view_member_details'))
@@ -403,7 +407,12 @@ export function InvoiceDialog({
   const totalUnits = sale.items.reduce((sum, it) => sum + it.quantity, 0)
 
   const handlePrint = () => {
-    const html = buildPrintableInvoiceHtml(sale, gymSettings, hideCustomerPhone)
+    const html = buildPrintableInvoiceHtml(
+      sale,
+      gymSettings,
+      hideCustomerPhone,
+      gymLogoQuery.data ?? null,
+    )
 
     // Use a hidden print iframe first so popup blockers never cause a full-page dashboard print
     const iframe = document.createElement('iframe')

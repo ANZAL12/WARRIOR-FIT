@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { isCloudinaryConfigured } from '@/lib/cloudinary'
+import { compressImageForUpload, formatBytes } from '@/lib/imageCompression'
 import { calculateBalanceDue, calculateBmi, formatCurrency } from '@/lib/domain/calculations'
 import {
   calculateExpiryDate,
@@ -156,6 +157,8 @@ export function MemberFormDialog({
 
   const [photoFile, setPhotoFile] = useState<File | null>(null)
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null)
+  const [photoSizeSummary, setPhotoSizeSummary] = useState<string | null>(null)
+  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false)
   const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
@@ -196,6 +199,8 @@ export function MemberFormDialog({
   useEffect(() => {
     if (!open) return
     setPhotoFile(null)
+    setPhotoSizeSummary(null)
+    setIsCompressingPhoto(false)
     setRemoveExistingPhoto(false)
     setCameraError(null)
     setCameraOpen(false)
@@ -288,6 +293,31 @@ export function MemberFormDialog({
     }
   }
 
+  const applyOptimizedPhoto = async (rawFile: File) => {
+    setIsCompressingPhoto(true)
+    try {
+      const result = await compressImageForUpload(rawFile)
+      setPhotoFile(result.file)
+      setRemoveExistingPhoto(false)
+      setPhotoPreviewUrl(URL.createObjectURL(result.file))
+
+      if (result.wasCompressed && result.originalBytes > result.compressedBytes) {
+        const savedPct = Math.round(
+          ((result.originalBytes - result.compressedBytes) / result.originalBytes) * 100,
+        )
+        setPhotoSizeSummary(
+          `Optimized: ${formatBytes(result.originalBytes)} → ${formatBytes(result.compressedBytes)} (${savedPct}% smaller)`,
+        )
+      } else {
+        setPhotoSizeSummary(`Ready: ${formatBytes(result.compressedBytes)}`)
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to process photo')
+    } finally {
+      setIsCompressingPhoto(false)
+    }
+  }
+
   const handleFileSelected = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     if (!file) return
@@ -295,13 +325,11 @@ export function MemberFormDialog({
       toast.error('Please select a JPEG, PNG, or WebP image')
       return
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error('Image size must be 5 MB or smaller')
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error('Image size must be 20 MB or smaller')
       return
     }
-    setPhotoFile(file)
-    setRemoveExistingPhoto(false)
-    setPhotoPreviewUrl(URL.createObjectURL(file))
+    void applyOptimizedPhoto(file)
   }
 
   const startCamera = async () => {
@@ -348,19 +376,18 @@ export function MemberFormDialog({
       (blob) => {
         if (!blob) return
         const file = new File([blob], `warrior-cam-${Date.now()}.jpg`, { type: 'image/jpeg' })
-        setPhotoFile(file)
-        setRemoveExistingPhoto(false)
-        setPhotoPreviewUrl(URL.createObjectURL(file))
         stopCamera()
+        void applyOptimizedPhoto(file)
       },
       'image/jpeg',
-      0.9,
+      0.92,
     )
   }
 
   const handleRemovePhoto = () => {
     setPhotoFile(null)
     setPhotoPreviewUrl(null)
+    setPhotoSizeSummary(null)
     setRemoveExistingPhoto(true)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -522,9 +549,14 @@ export function MemberFormDialog({
                     type="button"
                     variant="outline"
                     size="sm"
+                    disabled={isCompressingPhoto || isSaving}
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    <Upload className="mr-1.5 h-3.5 w-3.5" />
+                    {isCompressingPhoto ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="mr-1.5 h-3.5 w-3.5" />
+                    )}
                     {photoPreviewUrl ? 'Replace Photo' : 'Gallery / File'}
                   </Button>
                   <Button type="button" variant="outline" size="sm" onClick={startCamera}>
@@ -545,6 +577,12 @@ export function MemberFormDialog({
                   )}
                 </div>
               </div>
+
+              {photoSizeSummary && (
+                <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                  {photoSizeSummary}
+                </p>
+              )}
 
               {cameraError && (
                 <p className="text-xs text-destructive">{cameraError}</p>
@@ -968,9 +1006,13 @@ export function MemberFormDialog({
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isSaving}>
-                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                {isEditing ? 'Save Changes' : 'Register Warrior'}
+              <Button type="submit" disabled={isSaving || isCompressingPhoto}>
+                {(isSaving || isCompressingPhoto) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isCompressingPhoto
+                  ? 'Optimizing Photo...'
+                  : isEditing
+                    ? 'Save Changes'
+                    : 'Register Warrior'}
               </Button>
             </DialogFooter>
           </form>

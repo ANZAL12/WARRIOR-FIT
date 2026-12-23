@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { SpartanMark } from '@/components/brand/WarriorLogo'
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { LoadingState } from '@/components/shared/LoadingState'
@@ -61,6 +62,7 @@ import {
   deleteMembershipPlan,
   deleteTrainerSafely,
   getGymLogoUrl,
+  removeGymLogo,
   toggleMembershipPlanActive,
   toggleTrainerActive,
   updateGymSettings,
@@ -102,6 +104,7 @@ export function SettingsPage() {
   const [brandMotif, setBrandMotif] = useState('spartan-emerald')
   const [allowExpiredCheckin, setAllowExpiredCheckin] = useState(false)
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null)
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false)
   const [isSavingInfo, setIsSavingInfo] = useState(false)
 
   useEffect(() => {
@@ -273,13 +276,36 @@ export function SettingsPage() {
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    setIsUploadingLogo(true)
     try {
       const path = await uploadGymLogo(file)
       await updateGymSettings({ logo_path: path })
+      const nextUrl = await getGymLogoUrl(path)
+      setLogoPreviewUrl(nextUrl)
       await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
+      await queryClient.invalidateQueries({ queryKey: ['gym_logo_url'] })
       toast.success('Gym logo updated')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Logo upload failed')
+    } finally {
+      setIsUploadingLogo(false)
+      if (logoInputRef.current) logoInputRef.current.value = ''
+    }
+  }
+
+  const handleRemoveLogo = async () => {
+    setIsUploadingLogo(true)
+    try {
+      await removeGymLogo(gymSettings?.logo_path ?? null)
+      setLogoPreviewUrl(null)
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.gymSettings })
+      await queryClient.invalidateQueries({ queryKey: ['gym_logo_url'] })
+      toast.success('Custom logo removed — default logo restored')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to remove logo')
+    } finally {
+      setIsUploadingLogo(false)
+      if (logoInputRef.current) logoInputRef.current.value = ''
     }
   }
 
@@ -645,10 +671,10 @@ export function SettingsPage() {
                     {logoPreviewUrl ? (
                       <img src={logoPreviewUrl} alt="Gym logo" className="h-full w-full object-contain" />
                     ) : (
-                      <span className="text-[11px] text-muted-foreground">Logo</span>
+                      <SpartanMark useDefaultOnly className="h-10 w-10" />
                     )}
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <input
                       ref={logoInputRef}
                       type="file"
@@ -656,17 +682,39 @@ export function SettingsPage() {
                       onChange={handleLogoUpload}
                       className="hidden"
                     />
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => logoInputRef.current?.click()}
-                    >
-                      <Upload className="mr-1.5 h-3.5 w-3.5" />
-                      Upload Gym Logo
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={isUploadingLogo}
+                        onClick={() => logoInputRef.current?.click()}
+                      >
+                        {isUploadingLogo ? (
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Upload className="mr-1.5 h-3.5 w-3.5" />
+                        )}
+                        {gymSettings?.logo_path || logoPreviewUrl ? 'Change Logo' : 'Upload Gym Logo'}
+                      </Button>
+                      {(gymSettings?.logo_path || logoPreviewUrl) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:text-destructive"
+                          disabled={isUploadingLogo}
+                          onClick={() => void handleRemoveLogo()}
+                        >
+                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                          Remove Logo
+                        </Button>
+                      )}
+                    </div>
                     <p className="text-[11px] text-muted-foreground">
-                      JPEG, PNG, WebP or SVG up to 5 MB.
+                      {gymSettings?.logo_path || logoPreviewUrl
+                        ? 'Custom logo active. Remove it anytime to restore the default Spartan logo.'
+                        : 'Using default Spartan logo. Upload JPEG, PNG, WebP or SVG.'}
                     </p>
                   </div>
                 </div>

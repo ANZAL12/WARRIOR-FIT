@@ -3,6 +3,7 @@ import {
   isRemotePhotoUrl,
   uploadToCloudinary,
 } from '@/lib/cloudinary'
+import { compressImageForUpload } from '@/lib/imageCompression'
 import { localDb } from '@/lib/db'
 import { getOrCreateCachedSignedUrl, invalidateCachedSignedUrl } from '@/lib/signedUrlCache'
 import { STORAGE_BUCKETS, supabase } from '@/lib/supabase'
@@ -14,7 +15,8 @@ import type {
   PaymentRecordRow,
 } from '@/types/database'
 
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+const MAX_RAW_PHOTO_BYTES = 20 * 1024 * 1024
+const MAX_UPLOAD_PHOTO_BYTES = 5 * 1024 * 1024
 const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 export async function fetchMembers(includeArchived = false): Promise<MemberRow[]> {
@@ -69,11 +71,16 @@ export async function uploadMemberPhoto(file: File, memberKey: string): Promise<
   if (!ALLOWED_PHOTO_TYPES.includes(file.type)) {
     throw new Error('Member photo must be a JPEG, PNG, or WebP image.')
   }
-  if (file.size > MAX_PHOTO_BYTES) {
-    throw new Error('Member photo must be 5 MB or smaller.')
+  if (file.size > MAX_RAW_PHOTO_BYTES) {
+    throw new Error('Selected photo must be 20 MB or smaller.')
   }
 
-  return uploadToCloudinary(file, memberKey)
+  const { file: optimizedFile } = await compressImageForUpload(file)
+  if (optimizedFile.size > MAX_UPLOAD_PHOTO_BYTES) {
+    throw new Error('Compressed photo is still larger than 5 MB. Please choose a smaller photo.')
+  }
+
+  return uploadToCloudinary(optimizedFile, memberKey)
 }
 
 export async function deleteMemberPhoto(photoPath: string): Promise<void> {

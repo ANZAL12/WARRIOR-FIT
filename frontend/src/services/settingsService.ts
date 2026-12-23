@@ -1,7 +1,12 @@
 import { isRemotePhotoUrl } from '@/lib/cloudinary'
+import { compressImageForUpload } from '@/lib/imageCompression'
 import { localDb } from '@/lib/db'
 import { clearPersistedQueryCache } from '@/lib/queryCachePersistence'
-import { clearSignedUrlCache, getOrCreateCachedSignedUrl } from '@/lib/signedUrlCache'
+import {
+  clearSignedUrlCache,
+  getOrCreateCachedSignedUrl,
+  invalidateCachedSignedUrl,
+} from '@/lib/signedUrlCache'
 import { STORAGE_BUCKETS, supabase } from '@/lib/supabase'
 import type {
   GymSettingsRow,
@@ -11,6 +16,7 @@ import type {
 } from '@/types/database'
 
 const SETTINGS_ID = '00000000-0000-0000-0000-000000000001'
+const MAX_RAW_IMAGE_BYTES = 20 * 1024 * 1024
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']
 
@@ -67,21 +73,50 @@ export async function uploadGymLogo(file: File): Promise<string> {
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
     throw new Error('Logo must be JPEG, PNG, WebP, or SVG.')
   }
-  if (file.size > MAX_IMAGE_BYTES) {
+  if (file.size > MAX_RAW_IMAGE_BYTES) {
+    throw new Error('Logo image must be 20 MB or smaller.')
+  }
+
+  let uploadFile = file
+  if (file.type !== 'image/svg+xml') {
+    const compressed = await compressImageForUpload(file, {
+      maxDimension: 512,
+      targetMaxBytes: 120 * 1024,
+    })
+    uploadFile = compressed.file
+  }
+
+  if (uploadFile.size > MAX_IMAGE_BYTES) {
     throw new Error('Logo image must be 5 MB or smaller.')
   }
-  const ext = file.name.split('.').pop() || 'png'
+
+  const ext = uploadFile.type === 'image/webp' ? 'webp' : uploadFile.name.split('.').pop() || 'png'
   const path = `logo/gym-logo-${Date.now()}.${ext}`
   const { error } = await supabase.storage
     .from(STORAGE_BUCKETS.GYM_ASSETS)
-    .upload(path, file, { upsert: true, contentType: file.type })
+    .upload(path, uploadFile, { upsert: true, contentType: uploadFile.type })
   if (error) throw new Error(error.message)
   return path
 }
 
+export async function removeGymLogo(currentLogoPath: string | null): Promise<GymSettingsRow> {
+  const updated = await updateGymSettings({ logo_path: null })
+  if (currentLogoPath) {
+    invalidateCachedSignedUrl(STORAGE_BUCKETS.GYM_ASSETS, currentLogoPath)
+    if (!isRemotePhotoUrl(currentLogoPath)) {
+      await supabase.storage
+        .from(STORAGE_BUCKETS.GYM_ASSETS)
+        .remove([currentLogoPath])
+        .catch(() => undefined)
+    }
+  }
+  return updated
+}
+
 export async function getGymLogoUrl(logoPath: string | null): Promise<string | null> {
+  if (!logoPath) return null
+  if (isRemotePhotoUrl(logoPath)) return logoPath
   return getOrCreateCachedSignedUrl(STORAGE_BUCKETS.GYM_ASSETS, logoPath, async () => {
-    if (!logoPath) return null
     const { data, error } = await supabase.storage
       .from(STORAGE_BUCKETS.GYM_ASSETS)
       .createSignedUrl(logoPath, 60 * 60)

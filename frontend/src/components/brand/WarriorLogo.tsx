@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { useGymLogoUrlQuery, useGymSettingsQuery } from '@/hooks/useWarriorData'
 import { cn } from '@/lib/utils'
 
 interface WarriorLogoProps {
@@ -11,10 +13,39 @@ interface WarriorLogoProps {
 export function SpartanMark({
   className,
   inverted = false,
+  logoUrl,
+  useDefaultOnly = false,
+  alt,
 }: {
   className?: string
   inverted?: boolean
+  logoUrl?: string | null
+  useDefaultOnly?: boolean
+  alt?: string
 }) {
+  const gymSettingsQuery = useGymSettingsQuery()
+  const gymLogoQuery = useGymLogoUrlQuery()
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+
+  const resolvedLogoUrl = useDefaultOnly
+    ? null
+    : logoUrl !== undefined
+      ? logoUrl
+      : (gymLogoQuery.data ?? null)
+
+  if (resolvedLogoUrl && failedSrc !== resolvedLogoUrl) {
+    const label = alt ?? `${gymSettingsQuery.data?.gym_name ?? 'WARRIOR FIT'} logo`
+    return (
+      <img
+        src={resolvedLogoUrl}
+        alt={label}
+        crossOrigin="anonymous"
+        onError={() => setFailedSrc(resolvedLogoUrl)}
+        className={cn('h-9 w-9 shrink-0 rounded-lg object-contain', className)}
+      />
+    )
+  }
+
   return (
     <svg
       viewBox="0 0 64 64"
@@ -66,6 +97,10 @@ export function WarriorLogo({
   className,
   markClassName,
 }: WarriorLogoProps) {
+  const gymSettingsQuery = useGymSettingsQuery()
+  const displayGymName = gymSettingsQuery.data?.gym_name?.trim() || 'WARRIOR FIT'
+  const isDefaultName = displayGymName.toUpperCase() === 'WARRIOR FIT'
+
   return (
     <div
       className={cn(
@@ -83,7 +118,13 @@ export function WarriorLogo({
               inverted ? 'text-white' : 'text-foreground',
             )}
           >
-            WARRIOR <span className="text-brand-emerald">FIT</span>
+            {isDefaultName ? (
+              <>
+                WARRIOR <span className="text-brand-emerald">FIT</span>
+              </>
+            ) : (
+              displayGymName
+            )}
           </span>
         </div>
       )}

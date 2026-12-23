@@ -29,6 +29,7 @@ import {
   fetchMembershipPlans,
   fetchNotifications,
   fetchTrainers,
+  getGymLogoUrl,
 } from '@/services/settingsService'
 import { fetchStaffProfiles } from '@/services/staffService'
 import { fetchShopSalesWithItems, fetchStoreItems } from '@/services/storeService'
@@ -37,6 +38,7 @@ import type { CalendarEventRow, GymSettingsRow, ProfileRow } from '@/types/datab
 
 export const QUERY_KEYS = {
   gymSettings: ['gym_settings'] as const,
+  gymLogo: (logoPath: string | null) => ['gym_logo_url', logoPath ?? 'default'] as const,
   staffProfiles: ['staff_profiles'] as const,
   plans: ['membership_plans'] as const,
   trainers: ['trainers'] as const,
@@ -60,6 +62,19 @@ export function useGymSettingsQuery() {
     queryFn: fetchGymSettings,
     enabled: Boolean(user && isSupabaseConfigured),
     staleTime: 1000 * 15,
+  })
+}
+
+export function useGymLogoUrlQuery() {
+  const user = useAuthStore((s) => s.user)
+  const settingsQuery = useGymSettingsQuery()
+  const logoPath = settingsQuery.data?.logo_path ?? null
+
+  return useQuery({
+    queryKey: QUERY_KEYS.gymLogo(logoPath),
+    queryFn: () => getGymLogoUrl(logoPath),
+    enabled: Boolean(user && isSupabaseConfigured && logoPath),
+    staleTime: 1000 * 60 * 45,
   })
 }
 
