@@ -640,7 +640,7 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     expect(await screen.findByText(/Pro Shop & Gym Broadcast/i)).toBeInTheDocument()
   })
 
-  it('defaults Store POS Sell/Bill checkout to Existing Warrior', async () => {
+  it('defaults Store POS Sell/Bill checkout to Existing Warrior with name/ID search', async () => {
     const user = userEvent.setup()
     renderWithProviders(<StorePage />, ['/store'])
 
@@ -648,7 +648,12 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     await user.click(sellButtons[0])
 
     expect(await screen.findByText('Pro Shop POS Checkout')).toBeInTheDocument()
-    expect(screen.getByText('Select Warrior')).toBeInTheDocument()
+    const warriorSearch = screen.getByLabelText(/search warrior/i)
+    await user.type(warriorSearch, 'WF-102')
+
+    const matchedOption = await screen.findByRole('option', { name: /priya nair/i })
+    await user.click(matchedOption)
+    expect(screen.getByLabelText(/customer name/i)).toHaveValue('Priya Nair')
 
     await user.click(screen.getByRole('button', { name: /walk-in customer/i }))
     expect(screen.getByLabelText(/customer name/i)).toHaveValue('Walk-In Customer')

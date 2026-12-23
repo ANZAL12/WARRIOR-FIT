@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react'
+import { Check, Loader2, Minus, Plus, Search, ShoppingCart, Trash2, UserCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { MemberAvatar } from '@/components/shared/MemberAvatar'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -55,6 +56,8 @@ export function PosCheckoutDialog({
   const canViewMemberDetails = can('can_view_member_details')
   const [customerMode, setCustomerMode] = useState<'walk_in' | 'member'>('member')
   const [selectedMemberId, setSelectedMemberId] = useState<string>('')
+  const [warriorSearch, setWarriorSearch] = useState('')
+  const [searchFocused, setSearchFocused] = useState(false)
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI')
@@ -74,6 +77,8 @@ export function PosCheckoutDialog({
     setIdempotencyKey(crypto.randomUUID())
     setCustomerMode('member')
     setSelectedMemberId('')
+    setWarriorSearch('')
+    setSearchFocused(false)
     setCustomerName('')
     setCustomerPhone('')
     setPaymentMethod('UPI')
@@ -92,13 +97,40 @@ export function PosCheckoutDialog({
     }
   }, [open, initialItem])
 
+  const selectedMember = useMemo(
+    () => members.find((m) => m.id === selectedMemberId) ?? null,
+    [members, selectedMemberId],
+  )
+
+  const matchedMembers = useMemo(() => {
+    const q = warriorSearch.trim().toLowerCase()
+    const list = q
+      ? members.filter((m) => {
+          const matchesName = m.full_name.toLowerCase().includes(q)
+          const matchesCode = m.member_code.toLowerCase().includes(q)
+          const matchesPhone = canViewMemberDetails && m.phone_number.toLowerCase().includes(q)
+          return matchesName || matchesCode || matchesPhone
+        })
+      : members
+    return list.slice(0, 8)
+  }, [members, warriorSearch, canViewMemberDetails])
+
   const handleSelectMember = (memberId: string) => {
     setSelectedMemberId(memberId)
     const found = members.find((m) => m.id === memberId)
     if (found) {
       setCustomerName(found.full_name)
       setCustomerPhone(canViewMemberDetails ? found.phone_number : '')
+      setWarriorSearch('')
+      setSearchFocused(false)
     }
+  }
+
+  const handleClearSelectedMember = () => {
+    setSelectedMemberId('')
+    setCustomerName('')
+    setCustomerPhone('')
+    setWarriorSearch('')
   }
 
   const handleAddToCart = (itemId: string) => {
@@ -125,7 +157,7 @@ export function PosCheckoutDialog({
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault()
     if (customerMode === 'member' && !selectedMemberId && !customerName.trim()) {
-      toast.error('Select an existing warrior or switch to Walk-In Customer')
+      toast.error('Search and select a warrior or switch to Walk-In Customer')
       return
     }
     if (cart.length === 0) {
@@ -203,6 +235,7 @@ export function PosCheckoutDialog({
                 onClick={() => {
                   setCustomerMode('walk_in')
                   setSelectedMemberId('')
+                  setWarriorSearch('')
                   setCustomerName('Walk-In Customer')
                   setCustomerPhone('')
                 }}
@@ -213,20 +246,120 @@ export function PosCheckoutDialog({
           </div>
 
           {customerMode === 'member' && (
-            <div className="space-y-1.5">
-              <Label>Select Warrior</Label>
-              <Select value={selectedMemberId} onValueChange={handleSelectMember}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose a member..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {members.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.full_name} ({m.member_code})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="space-y-2">
+              <Label htmlFor="pos-warrior-search">Search Warrior</Label>
+
+              {selectedMember ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <MemberAvatar
+                      fullName={selectedMember.full_name}
+                      photoPath={selectedMember.photo_path}
+                      className="h-8 w-8"
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5">
+                        <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="truncate">{selectedMember.full_name}</span>
+                      </p>
+                      <p className="text-xs font-mono text-muted-foreground">
+                        {selectedMember.member_code}
+                        {canViewMemberDetails ? ` · ${selectedMember.phone_number}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs shrink-0"
+                    onClick={handleClearSelectedMember}
+                  >
+                    Change
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="pos-warrior-search"
+                      value={warriorSearch}
+                      onFocus={() => setSearchFocused(true)}
+                      onChange={(e) => {
+                        setWarriorSearch(e.target.value)
+                        setSearchFocused(true)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && warriorSearch.trim() && matchedMembers.length === 1) {
+                          e.preventDefault()
+                          handleSelectMember(matchedMembers[0].id)
+                        }
+                      }}
+                      placeholder={
+                        canViewMemberDetails
+                          ? 'Search by warrior name, WF-ID, or phone...'
+                          : 'Search by warrior name or WF-ID...'
+                      }
+                      className="pl-9 pr-9"
+                      autoComplete="off"
+                    />
+                    {warriorSearch && (
+                      <button
+                        type="button"
+                        aria-label="Clear warrior search"
+                        onClick={() => setWarriorSearch('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {(searchFocused || warriorSearch.trim().length > 0) && (
+                    <div
+                      role="listbox"
+                      aria-label="Matching warriors"
+                      className="max-h-48 overflow-y-auto divide-y divide-border rounded-lg border border-border bg-card shadow-sm"
+                    >
+                      {matchedMembers.length === 0 ? (
+                        <p className="px-3 py-3 text-xs text-muted-foreground text-center">
+                          No warriors match &ldquo;{warriorSearch}&rdquo;. Try another name/ID or switch to Walk-In Customer.
+                        </p>
+                      ) : (
+                        matchedMembers.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            role="option"
+                            aria-selected={selectedMemberId === m.id}
+                            onClick={() => handleSelectMember(m.id)}
+                            className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 hover:bg-accent/60 transition-colors"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <MemberAvatar
+                                fullName={m.full_name}
+                                photoPath={m.photo_path}
+                                className="h-7 w-7"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold truncate text-foreground">
+                                  {m.full_name}
+                                </p>
+                                <p className="text-[11px] font-mono text-muted-foreground truncate">
+                                  {m.member_code}
+                                  {canViewMemberDetails ? ` · ${m.phone_number}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <Check className="h-3.5 w-3.5 text-emerald-600 opacity-0 group-hover:opacity-100 shrink-0" />
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
