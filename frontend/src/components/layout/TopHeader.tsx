@@ -9,7 +9,6 @@ import {
   Search,
   Settings,
   User as UserIcon,
-  Wifi,
   WifiOff,
   X,
 } from 'lucide-react'
@@ -38,7 +37,6 @@ import {
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useUiStore } from '@/stores/useUiStore'
-import { cn } from '@/lib/utils'
 
 export function TopHeader() {
   const navigate = useNavigate()
@@ -136,24 +134,20 @@ export function TopHeader() {
       )}
 
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2.5">
-        {/* Connection / Sync indicator */}
-        <Badge
-          variant="outline"
-          className={cn(
-            'hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full',
-            isOnline
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-              : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-          )}
-        >
-          {isOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-          <span>{isOnline ? 'Online' : 'Offline'}</span>
-          {pendingSyncCount > 0 && (
-            <span className="ml-1 rounded bg-amber-500/20 px-1 text-[10px] tabular-nums">
-              {pendingSyncCount} queued
-            </span>
-          )}
-        </Badge>
+        {(!isOnline || pendingSyncCount > 0) && (
+          <Badge
+            variant="outline"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+          >
+            {!isOnline && <WifiOff className="h-3 w-3" />}
+            <span>{!isOnline ? 'Offline' : 'Syncing'}</span>
+            {pendingSyncCount > 0 && (
+              <span className="ml-1 rounded bg-amber-500/20 px-1 text-[10px] tabular-nums">
+                {pendingSyncCount} queued
+              </span>
+            )}
+          </Badge>
+        )}
 
         {/* Calendar & Reminders */}
         <Button
