@@ -596,7 +596,7 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     expect(screen.getByText('Aarav Sharma')).toBeInTheDocument()
   })
 
-  it('renders Member Detail profile, BMI, Smart Assistant & hides mobile bottom nav on /warriors/:memberId', () => {
+  it('renders Member Detail profile, BMI & keeps mobile bottom nav visible on /warriors/:memberId', () => {
     renderWithProviders(
       <>
         <Routes>
@@ -612,10 +612,6 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     expect(screen.getByText('23.5')).toBeInTheDocument()
     expect(screen.queryByText(/Smart Assistant Templates/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/^Trainer:$/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: /mobile navigation/i })).not.toBeInTheDocument()
-    cleanup()
-
-    renderWithProviders(<MobileBottomNav />, ['/warriors'])
     expect(screen.getByRole('navigation', { name: /mobile navigation/i })).toBeInTheDocument()
   })
 

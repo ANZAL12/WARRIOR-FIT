@@ -1,17 +1,10 @@
-import { NavLink, matchPath, useLocation } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { usePermissions } from '@/hooks/useWarriorData'
 import { PRIMARY_NAV_ITEMS } from './navigation'
 import { cn } from '@/lib/utils'
 
 export function MobileBottomNav() {
-  const location = useLocation()
   const { can } = usePermissions()
-
-  // Member Detail is a dedicated sub-screen that hides bottom navigation
-  const isMemberDetail = Boolean(matchPath('/warriors/:memberId', location.pathname))
-  if (isMemberDetail) {
-    return null
-  }
 
   const visibleItems = PRIMARY_NAV_ITEMS.filter(
     (item) =>
