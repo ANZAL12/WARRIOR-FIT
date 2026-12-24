@@ -168,7 +168,7 @@ export async function renderDigitalPassPngBlob(
 ): Promise<Blob> {
   const { member, planName, gymName, qrDataUrl, avatarUrl, logoUrl } = params
   const width = 880
-  const height = 560
+  const height = 620
 
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -286,11 +286,11 @@ export async function renderDigitalPassPngBlob(
   ctx.font = '500 18px Inter, system-ui, -apple-system, sans-serif'
   ctx.fillText(planName, 168, memberY + 76, width - 210)
 
-  // Bottom details + QR card
+  // Bottom details + large QR card
   const boxX = 40
-  const boxY = 278
+  const boxY = 276
   const boxW = width - 80
-  const boxH = 236
+  const boxH = 304
   drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 18)
   ctx.fillStyle = '#121216'
   ctx.fill()
@@ -298,7 +298,9 @@ export async function renderDigitalPassPngBlob(
   ctx.strokeStyle = '#27272A'
   ctx.stroke()
 
+  const qrBoxSize = 264
   const detailX = boxX + 28
+  const maxDetailW = boxW - qrBoxSize - 76
   const details: Array<[string, string]> = [
     ['Valid Until:', format(parseISO(member.end_date), 'dd MMM yyyy')],
     ['Blood Group:', member.blood_group],
@@ -306,26 +308,25 @@ export async function renderDigitalPassPngBlob(
   ]
 
   details.forEach(([label, value], idx) => {
-    const rowY = boxY + 42 + idx * 56
+    const rowY = boxY + 56 + idx * 72
     ctx.fillStyle = '#A1A1AA'
     ctx.font = '500 18px Inter, system-ui, -apple-system, sans-serif'
     ctx.fillText(label, detailX, rowY)
     const labelW = ctx.measureText(label + ' ').width
     ctx.fillStyle = '#F4F4F5'
     ctx.font = '600 18px Inter, system-ui, -apple-system, sans-serif'
-    ctx.fillText(value, detailX + labelW, rowY, boxW - 260 - labelW)
+    ctx.fillText(value, detailX + labelW, rowY, Math.max(80, maxDetailW - labelW))
   })
 
-  // QR box (right side)
-  const qrBoxSize = 184
-  const qrBoxX = boxX + boxW - qrBoxSize - 26
+  // Enlarged QR box (right side) for fast scanning
+  const qrBoxX = boxX + boxW - qrBoxSize - 22
   const qrBoxY = boxY + (boxH - qrBoxSize) / 2
-  drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 12)
+  drawRoundedRect(ctx, qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 14)
   ctx.fillStyle = '#FFFFFF'
   ctx.fill()
 
   if (qrImg) {
-    ctx.drawImage(qrImg, qrBoxX + 10, qrBoxY + 10, qrBoxSize - 20, qrBoxSize - 20)
+    ctx.drawImage(qrImg, qrBoxX + 12, qrBoxY + 12, qrBoxSize - 24, qrBoxSize - 24)
   }
 
   return new Promise<Blob>((resolve, reject) => {

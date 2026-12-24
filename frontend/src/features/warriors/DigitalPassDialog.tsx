@@ -53,8 +53,9 @@ export function DigitalPassDialog({
       name: member.full_name,
     })
     void QRCode.toDataURL(payload, {
-      width: 240,
-      margin: 1,
+      width: 480,
+      margin: 2,
+      errorCorrectionLevel: 'M',
       color: { dark: '#09090B', light: '#FFFFFF' },
     })
       .then((url) => {
@@ -174,30 +175,33 @@ export function DigitalPassDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-lg bg-zinc-900/90 border border-zinc-800 p-3">
-            <div className="space-y-1 text-xs">
+          <div className="rounded-xl bg-zinc-900/90 border border-zinc-800 p-4 space-y-4">
+            {qrDataUrl && (
+              <div className="flex justify-center">
+                <img
+                  src={qrDataUrl}
+                  alt={`QR Pass for ${member.member_code}`}
+                  className="h-44 w-44 sm:h-48 sm:w-48 rounded-xl bg-white p-2.5 shadow-md shrink-0"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2 border-t border-zinc-800 pt-3 text-xs">
               <div>
-                <span className="text-zinc-400">Valid Until: </span>
-                <span className="font-medium text-zinc-100">
+                <p className="text-[10px] uppercase tracking-wider text-zinc-400">Valid Until</p>
+                <p className="font-medium text-zinc-100 mt-0.5">
                   {format(parseISO(member.end_date), 'dd MMM yyyy')}
-                </span>
+                </p>
               </div>
               <div>
-                <span className="text-zinc-400">Blood Group: </span>
-                <span className="font-medium text-zinc-100">{member.blood_group}</span>
+                <p className="text-[10px] uppercase tracking-wider text-zinc-400">Blood Group</p>
+                <p className="font-medium text-zinc-100 mt-0.5">{member.blood_group}</p>
               </div>
-              <div>
-                <span className="text-zinc-400">Phone: </span>
-                <span className="font-medium text-zinc-100">{member.phone_number}</span>
+              <div className="min-w-0">
+                <p className="text-[10px] uppercase tracking-wider text-zinc-400">Phone</p>
+                <p className="font-medium text-zinc-100 mt-0.5 truncate">{member.phone_number}</p>
               </div>
             </div>
-            {qrDataUrl && (
-              <img
-                src={qrDataUrl}
-                alt={`QR Pass for ${member.member_code}`}
-                className="h-24 w-24 rounded-md bg-white p-1 shrink-0"
-              />
-            )}
           </div>
         </div>
 

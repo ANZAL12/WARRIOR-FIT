@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { createZxingVideoDecoder } from '@/lib/barcodeScannerFallback'
+import { requestPreferredCameraStream } from '@/lib/cameraStream'
 
 interface DetectedBarcode {
   rawValue?: string
@@ -43,49 +44,6 @@ interface BarcodeScannerDialogProps {
   description?: string
   formats?: string[]
   squareOnly?: boolean
-}
-
-async function requestScannerStream(
-  mode: 'environment' | 'user',
-  previousDeviceId: string | null,
-): Promise<MediaStream> {
-  try {
-    return await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { exact: mode } },
-    })
-  } catch {
-    // Fallback to device enumeration / ideal
-  }
-
-  if (typeof navigator.mediaDevices.enumerateDevices === 'function') {
-    try {
-      const devices = await navigator.mediaDevices.enumerateDevices()
-      const videoInputs = devices.filter((d) => d.kind === 'videoinput')
-      const pattern =
-        mode === 'user'
-          ? /front|user|facetime|selfie|integrated/i
-          : /back|rear|environment/i
-      const matched =
-        videoInputs.find((d) => pattern.test(d.label) && d.deviceId !== previousDeviceId) ??
-        videoInputs.find((d) => pattern.test(d.label)) ??
-        (previousDeviceId ? videoInputs.find((d) => d.deviceId !== previousDeviceId) : undefined)
-      if (matched?.deviceId) {
-        return await navigator.mediaDevices.getUserMedia({
-          video: { deviceId: { exact: matched.deviceId } },
-        })
-      }
-    } catch {
-      // Fall through
-    }
-  }
-
-  try {
-    return await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: mode } },
-    })
-  } catch {
-    return navigator.mediaDevices.getUserMedia({ video: true })
-  }
 }
 
 export function BarcodeScannerDialog({
@@ -161,7 +119,7 @@ export function BarcodeScannerDialog({
       setCameraStatus('starting')
       setCameraMessage(null)
       try {
-        const stream = await requestScannerStream(facingMode, previousDeviceId)
+        const stream = await requestPreferredCameraStream(facingMode, previousDeviceId)
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop())
           return

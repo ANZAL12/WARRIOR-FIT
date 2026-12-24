@@ -725,19 +725,17 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     expect(screen.getByText('Billed To')).toBeInTheDocument()
   })
 
-  it('renders Settings Plans, Trainers, Staff & Access toggles, Gym Info & Backup tabs for Admin', async () => {
+  it('renders Settings Plans, unified Staff & Access toggles (without duplicate Trainers tab), Gym Info & Backup tabs for Admin', async () => {
     const user = userEvent.setup()
     renderWithProviders(<SettingsPage />, ['/settings'])
 
     expect(screen.getByText('Quarterly Warrior')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('tab', { name: /trainers/i }))
-    expect(await screen.findByText('Vikram Rathore')).toBeInTheDocument()
-    expect(screen.queryByText(/assigned warrior/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: /trainers/i })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /staff & access/i }))
     expect(await screen.findByText(/Staff Visibility & Privilege Toggles/i)).toBeInTheDocument()
     expect(screen.getByText('Allow Excel Export of Warriors')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /add staff \/ trainer/i })).toBeInTheDocument()
     expect(screen.getByText('@frontdesk1')).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /gym info/i }))

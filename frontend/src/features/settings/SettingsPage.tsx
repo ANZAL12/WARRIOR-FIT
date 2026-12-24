@@ -11,7 +11,6 @@ import {
   Share2,
   Trash2,
   Upload,
-  Users,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -46,7 +45,6 @@ import {
   usePaymentRecordsQuery,
   usePermissions,
   useShopSalesQuery,
-  useTrainersQuery,
 } from '@/hooks/useWarriorData'
 import { StaffManagementTab } from './StaffManagementTab'
 import type { LocalSyncOperation } from '@/lib/db'
@@ -60,17 +58,14 @@ import { buildWhatsAppUrl, shareTextOrFallback } from '@/lib/domain/templates'
 import { discardSyncOperation, listSyncOperations, processSyncQueue } from '@/lib/sync'
 import {
   deleteMembershipPlan,
-  deleteTrainerSafely,
   getGymLogoUrl,
   removeGymLogo,
   toggleMembershipPlanActive,
-  toggleTrainerActive,
   updateGymSettings,
   uploadGymLogo,
   upsertMembershipPlan,
-  upsertTrainer,
 } from '@/services/settingsService'
-import type { MembershipPlanRow, TrainerRow } from '@/types/database'
+import type { MembershipPlanRow } from '@/types/database'
 
 export function SettingsPage() {
   const queryClient = useQueryClient()
@@ -79,7 +74,6 @@ export function SettingsPage() {
 
   const settingsQuery = useGymSettingsQuery()
   const plansQuery = useMembershipPlansQuery()
-  const trainersQuery = useTrainersQuery()
   const membersQuery = useMembersQuery(true)
   const paymentsQuery = usePaymentRecordsQuery()
   const expensesQuery = useExpensesQuery()
@@ -88,7 +82,6 @@ export function SettingsPage() {
 
   const gymSettings = settingsQuery.data ?? null
   const plans = useMemo(() => plansQuery.data ?? [], [plansQuery.data])
-  const trainers = useMemo(() => trainersQuery.data ?? [], [trainersQuery.data])
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data])
   const currencySymbol = gymSettings?.currency_symbol ?? '₹'
 
@@ -133,18 +126,6 @@ export function SettingsPage() {
   const [planActive, setPlanActive] = useState(true)
   const [deletingPlan, setDeletingPlan] = useState<MembershipPlanRow | null>(null)
   const [isSavingPlan, setIsSavingPlan] = useState(false)
-
-  // Trainers CRUD state
-  const [trainerDialogOpen, setTrainerDialogOpen] = useState(false)
-  const [editingTrainer, setEditingTrainer] = useState<TrainerRow | null>(null)
-  const [trainerName, setTrainerName] = useState('')
-  const [trainerPhone, setTrainerPhone] = useState('')
-  const [trainerSpecialty, setTrainerSpecialty] = useState('')
-  const [trainerShift, setTrainerShift] = useState('')
-  const [trainerSalary, setTrainerSalary] = useState('0')
-  const [trainerActive, setTrainerActive] = useState(true)
-  const [deletingTrainer, setDeletingTrainer] = useState<TrainerRow | null>(null)
-  const [isSavingTrainer, setIsSavingTrainer] = useState(false)
 
   // Backup & Sync state
   const [isExportingBackup, setIsExportingBackup] = useState(false)
@@ -222,57 +203,6 @@ export function SettingsPage() {
     }
   }
 
-  const openTrainerDialog = (trainer?: TrainerRow) => {
-    setEditingTrainer(trainer ?? null)
-    setTrainerName(trainer?.name ?? '')
-    setTrainerPhone(trainer?.phone_number ?? '')
-    setTrainerSpecialty(trainer?.specialty ?? '')
-    setTrainerShift(trainer?.shift_timing ?? '')
-    setTrainerSalary(trainer ? String(trainer.monthly_salary) : '0')
-    setTrainerActive(trainer ? trainer.is_active : true)
-    setTrainerDialogOpen(true)
-  }
-
-  const handleSaveTrainer = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!trainerName.trim() || !trainerPhone.trim()) {
-      toast.error('Trainer name and phone number are required')
-      return
-    }
-    setIsSavingTrainer(true)
-    try {
-      await upsertTrainer({
-        id: editingTrainer?.id,
-        name: trainerName,
-        phone_number: trainerPhone,
-        specialty: trainerSpecialty || null,
-        shift_timing: trainerShift || null,
-        monthly_salary: Math.max(0, Number(trainerSalary) || 0),
-        is_active: trainerActive,
-      })
-      toast.success(editingTrainer ? 'Trainer updated' : 'Trainer added')
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
-      setTrainerDialogOpen(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unable to save trainer')
-    } finally {
-      setIsSavingTrainer(false)
-    }
-  }
-
-  const handleDeleteTrainer = async () => {
-    if (!deletingTrainer) return
-    try {
-      await deleteTrainerSafely(deletingTrainer.id)
-      toast.success(`Removed trainer ${deletingTrainer.name}`)
-      await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Unable to delete trainer')
-    } finally {
-      setDeletingTrainer(null)
-    }
-  }
-
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -339,7 +269,7 @@ export function SettingsPage() {
       gymSettings,
       members,
       plans,
-      trainers,
+      trainers: [],
       payments: paymentsQuery.data ?? [],
       expenses: expensesQuery.data ?? [],
       sales: salesQuery.data ?? [],
@@ -440,7 +370,7 @@ export function SettingsPage() {
     }
   }
 
-  if (settingsQuery.isLoading || plansQuery.isLoading || trainersQuery.isLoading) {
+  if (settingsQuery.isLoading || plansQuery.isLoading) {
     return (
       <div className="space-y-6">
         <PageHeader title="Settings" description="Loading gym configuration..." />
@@ -449,7 +379,7 @@ export function SettingsPage() {
     )
   }
 
-  const firstError = settingsQuery.error || plansQuery.error || trainersQuery.error
+  const firstError = settingsQuery.error || plansQuery.error
   if (firstError) {
     return (
       <div className="space-y-6">
@@ -459,7 +389,6 @@ export function SettingsPage() {
           onRetry={() => {
             void settingsQuery.refetch()
             void plansQuery.refetch()
-            void trainersQuery.refetch()
           }}
         />
       </div>
@@ -471,7 +400,7 @@ export function SettingsPage() {
       <div className="space-y-5">
         <PageHeader
           title="Settings"
-          description="Signed in as Staff — contact your Administrator for plan, trainer, or privilege changes."
+          description="Signed in as Staff — contact your Administrator for plan, staff, or privilege changes."
         />
         <Card className="border-border/80">
           <CardHeader>
@@ -507,13 +436,12 @@ export function SettingsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Settings"
-        description="Manage staff accounts, visibility toggles, plans, trainers, gym profile, and backups."
+        description="Manage staff & trainer accounts, visibility toggles, plans, gym profile, and backups."
       />
 
       <Tabs defaultValue="plans" className="space-y-4">
         <TabsList className="w-full sm:w-auto">
           <TabsTrigger value="plans">Plans ({plans.length})</TabsTrigger>
-          <TabsTrigger value="trainers">Trainers ({trainers.length})</TabsTrigger>
           <TabsTrigger value="staff">Staff &amp; Access</TabsTrigger>
           <TabsTrigger value="gym">Gym Info</TabsTrigger>
           <TabsTrigger value="backup">Backup &amp; Sync</TabsTrigger>
@@ -577,70 +505,6 @@ export function SettingsPage() {
                       variant="outline"
                       className="text-destructive"
                       onClick={() => setDeletingPlan(plan)}
-                    >
-                      <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-                      Delete
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </TabsContent>
-
-        {/* Trainers CRUD */}
-        <TabsContent value="trainers" className="space-y-4">
-          <div className="flex justify-end">
-            <Button size="sm" onClick={() => openTrainerDialog()}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              Add Trainer
-            </Button>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {trainers.map((trainer) => (
-              <Card key={trainer.id} className="border-border/80">
-                <CardContent className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-sm">{trainer.name}</h3>
-                        <Badge variant={trainer.is_active ? 'secondary' : 'outline'}>
-                          {trainer.is_active ? 'Available' : 'Unavailable'}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {trainer.phone_number}
-                        {trainer.specialty ? ` • ${trainer.specialty}` : ''}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {trainer.shift_timing || 'Flexible'} &middot; Salary:{' '}
-                        {formatCurrency(Number(trainer.monthly_salary), currencySymbol)}
-                      </p>
-                    </div>
-                    <Switch
-                      checked={trainer.is_active}
-                      aria-label={`Toggle ${trainer.name} availability`}
-                      onCheckedChange={async (checked) => {
-                        try {
-                          await toggleTrainerActive(trainer.id, checked)
-                          await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.trainers })
-                          toast.success(`${trainer.name} marked ${checked ? 'available' : 'unavailable'}`)
-                        } catch (err) {
-                          toast.error(err instanceof Error ? err.message : 'Update failed')
-                        }
-                      }}
-                    />
-                  </div>
-                  <div className="flex justify-end gap-2 pt-1 border-t border-border/60">
-                    <Button size="sm" variant="outline" onClick={() => openTrainerDialog(trainer)}>
-                      <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="text-destructive"
-                      onClick={() => setDeletingTrainer(trainer)}
                     >
                       <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                       Delete
@@ -1005,79 +869,6 @@ export function SettingsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Trainer Form Dialog */}
-      <Dialog open={trainerDialogOpen} onOpenChange={setTrainerDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-brand-emerald" />
-              {editingTrainer ? 'Edit Trainer' : 'Add Trainer'}
-            </DialogTitle>
-            <DialogDescription>Manage coach details, specialty, and shift.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSaveTrainer} className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="tr-name">Full Name</Label>
-              <Input
-                id="tr-name"
-                value={trainerName}
-                onChange={(e) => setTrainerName(e.target.value)}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="tr-phone">Phone</Label>
-                <Input
-                  id="tr-phone"
-                  value={trainerPhone}
-                  onChange={(e) => setTrainerPhone(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="tr-salary">Monthly Salary ({currencySymbol})</Label>
-                <Input
-                  id="tr-salary"
-                  type="number"
-                  min="0"
-                  value={trainerSalary}
-                  onChange={(e) => setTrainerSalary(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="tr-spec">Specialty</Label>
-              <Input
-                id="tr-spec"
-                value={trainerSpecialty}
-                onChange={(e) => setTrainerSpecialty(e.target.value)}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="tr-shift">Shift Timing</Label>
-              <Input
-                id="tr-shift"
-                value={trainerShift}
-                onChange={(e) => setTrainerShift(e.target.value)}
-                placeholder="Morning (6 AM - 11 AM)"
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <Label>Available</Label>
-              <Switch checked={trainerActive} onCheckedChange={setTrainerActive} />
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setTrainerDialogOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSavingTrainer}>
-                {isSavingTrainer && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Trainer
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
       <ConfirmDialog
         open={Boolean(deletingPlan)}
         onOpenChange={(open) => {
@@ -1088,18 +879,6 @@ export function SettingsPage() {
         confirmLabel="Confirm"
         destructive
         onConfirm={handleDeletePlan}
-      />
-
-      <ConfirmDialog
-        open={Boolean(deletingTrainer)}
-        onOpenChange={(open) => {
-          if (!open) setDeletingTrainer(null)
-        }}
-        title={`Delete trainer "${deletingTrainer?.name ?? ''}"?`}
-        description="This removes the trainer record from Settings."
-        confirmLabel="Delete Trainer"
-        destructive
-        onConfirm={handleDeleteTrainer}
       />
     </div>
   )

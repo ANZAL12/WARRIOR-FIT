@@ -227,16 +227,16 @@ export function StaffManagementTab({ gymSettings }: StaffManagementTabProps) {
           <div>
             <CardTitle className="text-base flex items-center gap-2">
               <Users className="h-4 w-4 text-brand-emerald" />
-              Admin &amp; Staff Accounts ({staffList.length})
+              Admin &amp; Staff / Trainer Accounts ({staffList.length})
             </CardTitle>
             <CardDescription className="text-xs">
-              Create username-based staff logins, deactivate access, reset passwords, or delete
-              staff accounts.
+              Create username-based staff or trainer logins, deactivate access, reset passwords, or
+              delete accounts.
             </CardDescription>
           </div>
           <Button size="sm" onClick={() => setCreateOpen(true)}>
             <UserPlus className="mr-1.5 h-4 w-4" />
-            Add Staff
+            Add Staff / Trainer
           </Button>
         </CardHeader>
         <CardContent>
@@ -318,13 +318,13 @@ export function StaffManagementTab({ gymSettings }: StaffManagementTabProps) {
         </CardContent>
       </Card>
 
-      {/* Add Staff Dialog */}
+      {/* Add Staff / Trainer Dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Staff Account</DialogTitle>
+            <DialogTitle>Add Staff / Trainer Account</DialogTitle>
             <DialogDescription>
-              Staff sign in using their assigned username and password.
+              Staff and trainers sign in using their assigned username and password.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateStaff} className="space-y-3">

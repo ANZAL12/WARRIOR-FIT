@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { isCloudinaryConfigured } from '@/lib/cloudinary'
+import { requestPreferredCameraStream } from '@/lib/cameraStream'
 import { compressImageForUpload, formatBytes } from '@/lib/imageCompression'
 import { calculateBalanceDue, calculateBmi, formatCurrency } from '@/lib/domain/calculations'
 import { cn } from '@/lib/utils'
@@ -368,53 +369,6 @@ export function MemberFormDialog({
     void applyOptimizedPhoto(file)
   }
 
-  const requestCameraStream = async (
-    mode: 'environment' | 'user',
-    previousDeviceId: string | null,
-  ): Promise<MediaStream> => {
-    // 1. Try exact facingMode first so mobile browsers actually switch lenses
-    try {
-      return await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { exact: mode } },
-      })
-    } catch {
-      // Continue to device enumeration / ideal fallbacks
-    }
-
-    // 2. Enumerate video inputs to pick front vs back camera by label or different deviceId
-    if (typeof navigator.mediaDevices.enumerateDevices === 'function') {
-      try {
-        const devices = await navigator.mediaDevices.enumerateDevices()
-        const videoInputs = devices.filter((d) => d.kind === 'videoinput')
-        const pattern =
-          mode === 'user'
-            ? /front|user|facetime|selfie|integrated/i
-            : /back|rear|environment/i
-        const matched =
-          videoInputs.find((d) => pattern.test(d.label) && d.deviceId !== previousDeviceId) ??
-          videoInputs.find((d) => pattern.test(d.label)) ??
-          (previousDeviceId ? videoInputs.find((d) => d.deviceId !== previousDeviceId) : undefined)
-
-        if (matched?.deviceId) {
-          return await navigator.mediaDevices.getUserMedia({
-            video: { deviceId: { exact: matched.deviceId } },
-          })
-        }
-      } catch {
-        // Fall through to ideal constraint
-      }
-    }
-
-    // 3. Ideal facingMode fallback, then generic video
-    try {
-      return await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: mode } },
-      })
-    } catch {
-      return navigator.mediaDevices.getUserMedia({ video: true })
-    }
-  }
-
   const startCamera = async (mode: 'environment' | 'user' = 'environment') => {
     setCameraError(null)
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -428,7 +382,7 @@ export function MemberFormDialog({
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
     try {
-      const stream = await requestCameraStream(mode, previousDeviceId)
+      const stream = await requestPreferredCameraStream(mode, previousDeviceId)
       streamRef.current = stream
       setCameraFacingMode(mode)
       setCameraOpen(true)
