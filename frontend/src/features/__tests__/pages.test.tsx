@@ -495,6 +495,24 @@ vi.mock('@/services/membersService', async (importOriginal) => {
   }
 })
 
+vi.mock('@/services/attendanceService', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/attendanceService')>()
+  return {
+    ...actual,
+    checkInMember: vi.fn().mockImplementation(async (memberId: string) => ({
+      attendance: {
+        id: 'att-new',
+        member_id: memberId,
+        check_in_time: new Date().toISOString(),
+        date_string: today,
+        shift: 'Morning',
+        created_at: new Date().toISOString(),
+      },
+      queuedOffline: false,
+    })),
+  }
+})
+
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
@@ -1073,5 +1091,30 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     } finally {
       vi.restoreAllMocks()
     }
+  })
+
+  it('scans a Digital Pass QR code in Check-In Station to check in the matching warrior', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<CheckInPage />, ['/check-in'])
+
+    await user.click(screen.getByRole('button', { name: /scan qr pass/i }))
+    expect(await screen.findByText(/scan digital pass qr code/i)).toBeInTheDocument()
+
+    // m-2 (Priya Nair, WF-102) has not checked in yet in mockAttendance
+    const qrPayload = JSON.stringify({
+      app: 'WARRIOR_FIT',
+      id: 'm-2',
+      code: 'WF-102',
+      name: 'Priya Nair',
+    })
+    const input = await screen.findByLabelText(/usb \/ bluetooth scanner or manual entry/i)
+    await user.click(input)
+    await user.paste(qrPayload)
+    await user.click(screen.getByRole('button', { name: /^apply$/i }))
+
+    const { checkInMember } = await import('@/services/attendanceService')
+    await waitFor(() => {
+      expect(checkInMember).toHaveBeenCalledWith('m-2')
+    })
   })
 })

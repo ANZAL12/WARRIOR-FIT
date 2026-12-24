@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  QrCode,
   ScanLine,
   Search,
   Share2,
@@ -17,6 +18,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { AccessRestricted } from '@/components/shared/AccessRestricted'
+import { BarcodeScannerDialog } from '@/components/shared/BarcodeScannerDialog'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { LoadingState } from '@/components/shared/LoadingState'
@@ -44,7 +46,38 @@ import {
 import { calculateMembershipStatus } from '@/lib/domain/calculations'
 import { buildAttendanceReportText, shareTextOrFallback } from '@/lib/domain/templates'
 import { checkInMember } from '@/services/attendanceService'
-import type { ShiftName } from '@/types/database'
+import type { MemberRow, ShiftName } from '@/types/database'
+
+const QR_FORMATS = ['qr_code']
+
+export function findMemberFromQrPayload(rawValue: string, members: MemberRow[]): MemberRow | null {
+  const trimmed = rawValue.trim()
+  if (!trimmed) return null
+
+  try {
+    const parsed = JSON.parse(trimmed) as { id?: unknown; code?: unknown }
+    if (parsed && typeof parsed === 'object') {
+      if (typeof parsed.id === 'string') {
+        const byId = members.find((m) => m.id === parsed.id)
+        if (byId) return byId
+      }
+      if (typeof parsed.code === 'string') {
+        const cleanCode = parsed.code.trim().toLowerCase()
+        const byCode = members.find((m) => m.member_code.toLowerCase() === cleanCode)
+        if (byCode) return byCode
+      }
+    }
+  } catch {
+    // Plain WF-ID or member UUID fallback
+  }
+
+  const normalized = trimmed.toLowerCase()
+  return (
+    members.find(
+      (m) => m.id.toLowerCase() === normalized || m.member_code.toLowerCase() === normalized,
+    ) ?? null
+  )
+}
 
 export function CheckInPage() {
   const navigate = useNavigate()
@@ -55,6 +88,7 @@ export function CheckInPage() {
   const [historySearch, setHistorySearch] = useState('')
   const [shiftFilter, setShiftFilter] = useState<'All' | ShiftName>('All')
   const [checkingInId, setCheckingInId] = useState<string | null>(null)
+  const [qrScannerOpen, setQrScannerOpen] = useState(false)
 
   const membersQuery = useMembersQuery(false)
   const todayAttendanceQuery = useAttendanceByDateQuery(todayStr)
@@ -145,6 +179,37 @@ export function CheckInPage() {
     }
   }
 
+  const handleQrPassDetected = (rawCode: string) => {
+    const matched = findMemberFromQrPayload(rawCode, members)
+    if (!matched) {
+      toast.error('Unrecognized Digital Pass QR code')
+      return
+    }
+
+    const summary = calculateMembershipStatus(matched)
+    if (summary.status === 'Frozen') {
+      toast.error(
+        `${matched.full_name} (${matched.member_code}) is frozen (${summary.freezeDaysRemaining}d remaining)`,
+      )
+      return
+    }
+    if (summary.status === 'Expired' && !allowExpiredCheckin) {
+      toast.error(
+        `${matched.full_name} (${matched.member_code}) expired on ${format(parseISO(matched.end_date), 'dd MMM yyyy')}`,
+      )
+      return
+    }
+    if (checkedInTodayIds.has(matched.id)) {
+      toast.info(`${matched.full_name} (${matched.member_code}) has already checked in today`)
+      return
+    }
+    if (summary.status === 'Expired' && allowExpiredCheckin) {
+      toast.warning(`${matched.full_name}'s membership has expired (policy warning check-in)`)
+    }
+
+    void handleOneTapCheckIn(matched.id, matched.full_name)
+  }
+
   const handleShareReport = async (dateStr: string, entries: typeof historyAttendance) => {
     const reportText = buildAttendanceReportText(
       format(parseISO(dateStr), 'dd MMM yyyy'),
@@ -209,14 +274,20 @@ export function CheckInPage() {
         title="Check-In Station"
         description={`${format(parseISO(todayStr), 'EEEE, dd MMM yyyy')} • ${todayAttendance.length} workout${todayAttendance.length === 1 ? '' : 's'} today`}
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void handleShareReport(todayStr, todayAttendance)}
-          >
-            <Share2 className="mr-1.5 h-4 w-4" />
-            Share Attendance Report
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={() => setQrScannerOpen(true)}>
+              <QrCode className="mr-1.5 h-4 w-4" />
+              Scan QR Pass
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleShareReport(todayStr, todayAttendance)}
+            >
+              <Share2 className="mr-1.5 h-4 w-4" />
+              Share Attendance Report
+            </Button>
+          </div>
         }
       />
 
@@ -479,6 +550,16 @@ export function CheckInPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <BarcodeScannerDialog
+        open={qrScannerOpen}
+        onOpenChange={setQrScannerOpen}
+        onDetected={handleQrPassDetected}
+        formats={QR_FORMATS}
+        title="Scan Digital Pass QR Code"
+        description="Point the camera at a warrior's Digital Pass QR code, or scan with a USB/Bluetooth scanner."
+        inputPlaceholder="Scan Digital Pass QR or type WF-ID (e.g., WF-101)..."
+      />
     </div>
   )
 }
