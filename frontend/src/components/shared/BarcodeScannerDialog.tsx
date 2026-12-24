@@ -229,7 +229,7 @@ export function BarcodeScannerDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ScanBarcode className="h-4 w-4 text-brand-emerald" />
@@ -254,7 +254,7 @@ export function BarcodeScannerDialog({
                   type="button"
                   size="sm"
                   variant="secondary"
-                  className="absolute bottom-2 right-2 h-7 px-2 text-xs"
+                  className="absolute bottom-2.5 right-2.5 z-10 h-7 px-2.5 text-xs"
                   onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
                 >
                   <SwitchCamera className="mr-1 h-3.5 w-3.5" />
@@ -275,7 +275,6 @@ export function BarcodeScannerDialog({
             <div className="flex gap-2">
               <Input
                 id="scanner-manual-code"
-                autoFocus
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
                 placeholder={inputPlaceholder}
