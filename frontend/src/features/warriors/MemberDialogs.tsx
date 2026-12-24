@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { Loader2, Snowflake, Sun } from 'lucide-react'
+import { CheckCircle2, Loader2, MessageCircle, Snowflake, Sun } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -28,6 +28,7 @@ import {
   previewEarlyUnfreeze,
   previewFreeze,
 } from '@/lib/domain/dates'
+import { buildRenewalConfirmationMessage, buildWhatsAppUrl } from '@/lib/domain/templates'
 import {
   freezeMembership,
   recordMemberPayment,
@@ -164,6 +165,8 @@ interface RenewMembershipDialogProps {
   member: MemberRow
   plans: MembershipPlanRow[]
   currencySymbol: string
+  isAdmin?: boolean
+  gymName?: string
   onSuccess: () => Promise<void>
 }
 
@@ -173,6 +176,8 @@ export function RenewMembershipDialog({
   member,
   plans,
   currencySymbol,
+  isAdmin = false,
+  gymName = 'WARRIOR FIT',
   onSuccess,
 }: RenewMembershipDialogProps) {
   const activePlans = useMemo(() => plans.filter((p) => p.is_active), [plans])
@@ -191,6 +196,17 @@ export function RenewMembershipDialog({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI')
   const [notes, setNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [renewedSummary, setRenewedSummary] = useState<{
+    member: MemberRow
+    planName: string
+    paidNow: number
+  } | null>(null)
+
+  useEffect(() => {
+    if (!open) {
+      setRenewedSummary(null)
+    }
+  }, [open])
 
   const selectedPlan = activePlans.find((p) => p.id === planId) ?? null
   const previousDue = calculateBalanceDue(Number(member.total_fee), Number(member.paid_amount))
@@ -225,7 +241,7 @@ export function RenewMembershipDialog({
 
     setIsSubmitting(true)
     try {
-      await renewMembership({
+      const result = await renewMembership({
         memberId: member.id,
         planId: selectedPlan.id,
         startDate,
@@ -237,7 +253,15 @@ export function RenewMembershipDialog({
       })
       toast.success('Membership renewed successfully')
       await onSuccess()
-      onOpenChange(false)
+      if (isAdmin) {
+        setRenewedSummary({
+          member: result.member,
+          planName: selectedPlan.name,
+          paidNow: paidNowNum,
+        })
+      } else {
+        onOpenChange(false)
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to renew membership')
     } finally {
@@ -245,17 +269,92 @@ export function RenewMembershipDialog({
     }
   }
 
+  const renewedWhatsAppUrl = renewedSummary
+    ? buildWhatsAppUrl(
+        renewedSummary.member.phone_number,
+        buildRenewalConfirmationMessage(
+          renewedSummary.member,
+          renewedSummary.planName,
+          renewedSummary.paidNow,
+          gymName,
+          currencySymbol,
+        ),
+      )
+    : null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Renew Membership</DialogTitle>
+          <DialogTitle>
+            {renewedSummary ? 'Membership Renewed' : 'Renew Membership'}
+          </DialogTitle>
           <DialogDescription>
             {member.full_name} ({member.member_code})
-            {previousDue > 0 && ` • Carries forward ${formatCurrency(previousDue, currencySymbol)} prior due`}
+            {!renewedSummary &&
+              previousDue > 0 &&
+              ` • Carries forward ${formatCurrency(previousDue, currencySymbol)} prior due`}
           </DialogDescription>
         </DialogHeader>
 
+        {renewedSummary ? (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-2.5 text-sm">
+              <div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>Account Renewed Successfully</span>
+              </div>
+              <div className="grid grid-cols-2 gap-y-1.5 text-xs pt-1">
+                <span className="text-muted-foreground">Plan:</span>
+                <span className="font-medium text-right">{renewedSummary.planName}</span>
+                <span className="text-muted-foreground">Start Date:</span>
+                <span className="font-medium text-right">
+                  {format(parseISO(renewedSummary.member.start_date), 'dd MMM yyyy')}
+                </span>
+                <span className="text-muted-foreground">Valid Till:</span>
+                <span className="font-semibold text-emerald-700 dark:text-emerald-300 text-right">
+                  {format(parseISO(renewedSummary.member.end_date), 'dd MMM yyyy')}
+                </span>
+                {renewedSummary.paidNow > 0 && (
+                  <>
+                    <span className="text-muted-foreground">Paid Now:</span>
+                    <span className="font-medium text-right tabular-nums">
+                      {formatCurrency(renewedSummary.paidNow, currencySymbol)}
+                    </span>
+                  </>
+                )}
+                <span className="text-muted-foreground">Balance Due:</span>
+                <span className="font-medium text-right tabular-nums">
+                  {formatCurrency(
+                    calculateBalanceDue(
+                      Number(renewedSummary.member.total_fee),
+                      Number(renewedSummary.member.paid_amount),
+                    ),
+                    currencySymbol,
+                  )}
+                </span>
+              </div>
+            </div>
+
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                Done
+              </Button>
+              {renewedWhatsAppUrl && (
+                <Button type="button" asChild>
+                  <a
+                    href={renewedWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle className="mr-1.5 h-4 w-4" />
+                    Send Renewal Status on WhatsApp
+                  </a>
+                </Button>
+              )}
+            </DialogFooter>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label>Membership Plan</Label>
@@ -418,6 +517,7 @@ export function RenewMembershipDialog({
             </Button>
           </DialogFooter>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   )

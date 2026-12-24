@@ -129,6 +129,42 @@ export function buildBirthdayWishMessage(
   ].join('\n')
 }
 
+export function buildRenewalConfirmationMessage(
+  member: Pick<
+    MemberRow,
+    'full_name' | 'member_code' | 'start_date' | 'end_date' | 'total_fee' | 'paid_amount'
+  >,
+  planName: string,
+  paidAmountNow = 0,
+  gymName = 'WARRIOR FIT',
+  currencySymbol = '₹',
+): string {
+  const balanceDue = calculateBalanceDue(member.total_fee, member.paid_amount)
+  const startLabel = format(new Date(`${member.start_date}T00:00:00`), 'dd MMM yyyy')
+  const expiryLabel = format(new Date(`${member.end_date}T00:00:00`), 'dd MMM yyyy')
+  const lines = [
+    `🏋️ *${gymName.toUpperCase()}* ⚔️`,
+    ``,
+    `Hello *${member.full_name}* (${member.member_code}), 👋`,
+    `Your membership account has been *RENEWED*! 🎉💪`,
+    ``,
+    `📋 *Plan:* ${planName}`,
+    `🗓️ *Start Date:* ${startLabel}`,
+    `📅 *Valid Till:* ${expiryLabel}`,
+  ]
+  if (paidAmountNow > 0) {
+    lines.push(`✅ *Paid Now:* ${formatCurrency(paidAmountNow, currencySymbol)}`)
+  }
+  if (balanceDue > 0) {
+    lines.push(`> 💰 *Pending Balance Due: ${formatCurrency(balanceDue, currencySymbol)}* 💳`)
+  } else {
+    lines.push(`✅ *Account Status:* Paid in Full 🎉`)
+  }
+  lines.push(``)
+  lines.push('*Train. Track. Grow.* 🔥')
+  return lines.join('\n')
+}
+
 export async function shareTextOrFallback(
   title: string,
   text: string,

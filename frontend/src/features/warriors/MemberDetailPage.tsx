@@ -69,7 +69,7 @@ export function MemberDetailPage() {
   const settingsQuery = useGymSettingsQuery()
   const attendanceQuery = useMemberAttendanceQuery(memberId)
   const paymentsQuery = usePaymentRecordsQuery(memberId)
-  const { can } = usePermissions()
+  const { isAdmin, can } = usePermissions()
 
   const [editOpen, setEditOpen] = useState(false)
   const [passOpen, setPassOpen] = useState(false)
@@ -554,6 +554,8 @@ export function MemberDetailPage() {
         member={member}
         plans={plans}
         currencySymbol={currencySymbol}
+        isAdmin={isAdmin}
+        gymName={gymName}
         onSuccess={refreshMemberContext}
       />
 

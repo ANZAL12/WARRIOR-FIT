@@ -3,6 +3,7 @@ import {
   buildAttendanceReportText,
   buildInvoiceShareText,
   buildMemberReminderMessage,
+  buildRenewalConfirmationMessage,
   buildWhatsAppUrl,
 } from '../templates'
 
@@ -80,5 +81,26 @@ describe('Message & report templates', () => {
     expect(invText).toContain('INV-1005')
     expect(invText).toContain('BCAA Tub')
     expect(invText).not.toContain('GST')
+  })
+
+  it('builds a WhatsApp renewal confirmation message with Valid Till and paid status', () => {
+    const msg = buildRenewalConfirmationMessage(
+      {
+        full_name: 'Aarav Sharma',
+        member_code: 'WF-101',
+        start_date: '2026-12-25',
+        end_date: '2027-03-25',
+        total_fee: 4000,
+        paid_amount: 4000,
+      },
+      'Quarterly Warrior',
+      4000,
+    )
+    expect(msg).toContain('*RENEWED*')
+    expect(msg).toContain('Quarterly Warrior')
+    expect(msg).toContain('25 Dec 2026')
+    expect(msg).toContain('25 Mar 2027')
+    expect(msg).toContain('Paid Now:* ₹4,000')
+    expect(msg).toContain('Paid in Full')
   })
 })

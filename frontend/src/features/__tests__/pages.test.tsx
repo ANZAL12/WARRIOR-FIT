@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { format } from 'date-fns'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -32,11 +33,11 @@ import type {
 } from '@/types/database'
 import type { ShopSaleWithItems } from '@/services/storeService'
 
-const today = new Date().toISOString().slice(0, 10)
+const today = format(new Date(), 'yyyy-MM-dd')
 const plusDays = (days: number) => {
   const d = new Date()
   d.setDate(d.getDate() + days)
-  return d.toISOString().slice(0, 10)
+  return format(d, 'yyyy-MM-dd')
 }
 
 const mockSettings: GymSettingsRow = {
@@ -489,6 +490,17 @@ vi.mock('@/services/membersService', async (importOriginal) => {
         member_code: 'WF-201',
         full_name: payload.full_name,
         phone_number: payload.phone_number,
+      },
+      payment: null,
+    })),
+    renewMembership: vi.fn().mockImplementation(async (payload) => ({
+      member: {
+        ...mockMembers[0],
+        id: payload.memberId,
+        start_date: payload.startDate,
+        end_date: payload.endDate,
+        total_fee: payload.renewalFee,
+        paid_amount: payload.paidNow,
       },
       payment: null,
     })),
@@ -1053,7 +1065,7 @@ describe('WARRIOR FIT UI integration across all pages', () => {
       .mockResolvedValue(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }))
 
     const originalCreateElement = document.createElement.bind(document)
-    vi.spyOn(document, 'createElement').mockImplementation(((tagName: string) => {
+    const createElementSpy = vi.spyOn(document, 'createElement').mockImplementation(((tagName: string) => {
       if (tagName !== 'canvas') return originalCreateElement(tagName)
       const noop = vi.fn()
       return {
@@ -1076,10 +1088,11 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     }) as typeof document.createElement)
 
     const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    let urlCreateSpy: { mockRestore: () => void } | null = null
     if (!URL.createObjectURL) {
       Object.defineProperty(URL, 'createObjectURL', { writable: true, value: vi.fn(() => 'blob:pass') })
     } else {
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pass')
+      urlCreateSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pass')
     }
     if (!URL.revokeObjectURL) {
       Object.defineProperty(URL, 'revokeObjectURL', { writable: true, value: vi.fn() })
@@ -1105,7 +1118,10 @@ describe('WARRIOR FIT UI integration across all pages', () => {
       await waitFor(() => expect(shareMock).toHaveBeenCalled())
       expect(renderSpy).toHaveBeenCalledTimes(2)
     } finally {
-      vi.restoreAllMocks()
+      renderSpy.mockRestore()
+      createElementSpy.mockRestore()
+      anchorClickSpy.mockRestore()
+      urlCreateSpy?.mockRestore()
     }
   })
 
@@ -1246,5 +1262,28 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     renderWithProviders(<CalendarPage />, ['/calendar'])
     expect(screen.queryByLabelText(/show birthdays/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/turns 25/i)).not.toBeInTheDocument()
+  })
+
+  it('offers Admin a WhatsApp renewal status link after renewing a warrior membership', async () => {
+    const user = userEvent.setup()
+    mockHooks.role = 'admin'
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/warriors/:memberId" element={<MemberDetailPage />} />
+      </Routes>,
+      ['/warriors/m-1'],
+    )
+
+    await user.click(screen.getByRole('button', { name: /^renew$/i }))
+    expect(await screen.findByText('Renew Membership')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /confirm renewal/i }))
+    expect(await screen.findByText(/account renewed successfully/i)).toBeInTheDocument()
+
+    const waLink = screen.getByRole('link', { name: /send renewal status on whatsapp/i })
+    expect(waLink).toHaveAttribute('href', expect.stringContaining('https://wa.me/919811110101'))
+    expect(waLink).toHaveAttribute('href', expect.stringContaining('RENEWED'))
+    expect(waLink).toHaveAttribute('href', expect.stringContaining('Valid%20Till'))
   })
 })
