@@ -9,3 +9,5 @@ CREATE INDEX IF NOT EXISTS idx_store_items_barcode
 CREATE UNIQUE INDEX IF NOT EXISTS idx_store_items_barcode_unique
   ON public.gym_store_items(barcode)
   WHERE barcode IS NOT NULL AND is_archived = FALSE;
+
+NOTIFY pgrst, 'reload schema';
