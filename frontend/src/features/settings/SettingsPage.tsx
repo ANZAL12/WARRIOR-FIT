@@ -875,7 +875,7 @@ export function SettingsPage() {
           if (!open) setDeletingPlan(null)
         }}
         title={`Delete plan "${deletingPlan?.name ?? ''}"?`}
-        description="If members reference this plan, it will be deactivated instead of deleted to preserve historical integrity."
+        description="If active (non-archived) members reference this plan, it will be deactivated instead of deleted."
         confirmLabel="Confirm"
         destructive
         onConfirm={handleDeletePlan}

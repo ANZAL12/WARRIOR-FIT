@@ -209,11 +209,12 @@ export async function deleteMembershipPlan(id: string): Promise<'deleted' | 'dea
     .from('members')
     .select('id', { count: 'exact', head: true })
     .eq('membership_plan_id', id)
+    .is('archived_at', null)
 
   if (countErr) throw new Error(countErr.message)
 
   if ((count ?? 0) > 0) {
-    // Prevent deletion where historical records reference this plan; deactivate instead
+    // Only non-archived members prevent deletion; deactivate instead
     await toggleMembershipPlanActive(id, false)
     return 'deactivated'
   }
