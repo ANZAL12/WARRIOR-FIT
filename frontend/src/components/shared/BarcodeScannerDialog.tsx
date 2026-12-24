@@ -9,8 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 
 interface DetectedBarcode {
   rawValue?: string
@@ -43,7 +41,6 @@ interface BarcodeScannerDialogProps {
   title?: string
   description?: string
   formats?: string[]
-  inputPlaceholder?: string
 }
 
 async function requestScannerStream(
@@ -94,11 +91,11 @@ export function BarcodeScannerDialog({
   onOpenChange,
   onDetected,
   title = 'Scan Product Barcode',
-  description = 'Point your camera at a barcode, or scan with a USB/Bluetooth barcode scanner.',
+  description = 'Point your camera at a barcode to scan automatically.',
   formats = DEFAULT_BARCODE_FORMATS,
-  inputPlaceholder = 'Scan or type code and press Enter...',
 }: BarcodeScannerDialogProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const detectedOnceRef = useRef(false)
   const onDetectedRef = useRef(onDetected)
@@ -109,7 +106,6 @@ export function BarcodeScannerDialog({
     onOpenChangeRef.current = onOpenChange
   }, [onDetected, onOpenChange])
 
-  const [manualCode, setManualCode] = useState('')
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment')
   const [cameraStatus, setCameraStatus] = useState<'starting' | 'active' | 'unsupported' | 'error'>('starting')
   const [cameraMessage, setCameraMessage] = useState<string | null>(null)
@@ -123,7 +119,6 @@ export function BarcodeScannerDialog({
     }
 
     detectedOnceRef.current = false
-    setManualCode('')
 
     const Detector = (
       window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
@@ -131,7 +126,7 @@ export function BarcodeScannerDialog({
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraStatus('unsupported')
-      setCameraMessage('Camera access is unavailable in this browser. Use a USB scanner or enter the code below.')
+      setCameraMessage('Camera access is unavailable in this browser.')
       return
     }
 
@@ -165,9 +160,7 @@ export function BarcodeScannerDialog({
 
         if (!Detector) {
           setCameraStatus('unsupported')
-          setCameraMessage(
-            'Live camera decoding is not supported by this browser. Use a USB/Bluetooth scanner or type the code below.',
-          )
+          setCameraMessage('Live camera decoding is not supported by this browser.')
           return
         }
 
@@ -203,7 +196,7 @@ export function BarcodeScannerDialog({
         setCameraMessage(
           err instanceof Error
             ? `Camera unavailable: ${err.message}`
-            : 'Camera permission denied. Enter or scan the code manually below.',
+            : 'Camera permission denied.',
         )
       }
     }
@@ -219,17 +212,15 @@ export function BarcodeScannerDialog({
     }
   }, [open, facingMode, formats])
 
-  const handleManualSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const clean = manualCode.trim()
-    if (!clean) return
-    onDetected(clean)
-    onOpenChange(false)
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
+      <DialogContent
+        className="sm:max-w-md max-h-[90dvh] overflow-y-auto"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          closeButtonRef.current?.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ScanBarcode className="h-4 w-4 text-brand-emerald" />
@@ -238,57 +229,44 @@ export function BarcodeScannerDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <div className="relative overflow-hidden rounded-xl border border-border bg-zinc-950 aspect-video flex items-center justify-center">
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              className="h-full w-full object-cover"
-            />
-            {cameraStatus === 'active' && (
-              <>
-                <div className="pointer-events-none absolute inset-6 rounded-lg border-2 border-emerald-400/70 shadow-[0_0_0_9999px_rgba(0,0,0,0.28)]" />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  className="absolute bottom-2.5 right-2.5 z-10 h-7 px-2.5 text-xs"
-                  onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
-                >
-                  <SwitchCamera className="mr-1 h-3.5 w-3.5" />
-                  {facingMode === 'environment' ? 'Front' : 'Back'}
-                </Button>
-              </>
-            )}
-            {(cameraStatus === 'error' || cameraStatus === 'unsupported') && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-950/90 p-4 text-center text-xs text-zinc-300">
-                <CameraOff className="h-6 w-6 text-zinc-400" />
-                <p>{cameraMessage}</p>
-              </div>
-            )}
-          </div>
-
-          <form onSubmit={handleManualSubmit} className="space-y-2">
-            <Label htmlFor="scanner-manual-code">USB / Bluetooth Scanner or Manual Entry</Label>
-            <div className="flex gap-2">
-              <Input
-                id="scanner-manual-code"
-                value={manualCode}
-                onChange={(e) => setManualCode(e.target.value)}
-                placeholder={inputPlaceholder}
-                className="font-mono"
-              />
-              <Button type="submit" disabled={!manualCode.trim()}>
-                Apply
+        <div className="relative overflow-hidden rounded-xl border border-border bg-zinc-950 aspect-video flex items-center justify-center">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className="h-full w-full object-cover"
+          />
+          {cameraStatus === 'active' && (
+            <>
+              <div className="pointer-events-none absolute inset-6 rounded-lg border-2 border-emerald-400/70 shadow-[0_0_0_9999px_rgba(0,0,0,0.28)]" />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="absolute bottom-2.5 right-2.5 z-10 h-7 px-2.5 text-xs"
+                onClick={() => setFacingMode((m) => (m === 'environment' ? 'user' : 'environment'))}
+              >
+                <SwitchCamera className="mr-1 h-3.5 w-3.5" />
+                {facingMode === 'environment' ? 'Front' : 'Back'}
               </Button>
+            </>
+          )}
+          {(cameraStatus === 'error' || cameraStatus === 'unsupported') && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-zinc-950/90 p-4 text-center text-xs text-zinc-300">
+              <CameraOff className="h-6 w-6 text-zinc-400" />
+              <p>{cameraMessage}</p>
             </div>
-          </form>
+          )}
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <Button
+            ref={closeButtonRef}
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+          >
             Close
           </Button>
         </DialogFooter>

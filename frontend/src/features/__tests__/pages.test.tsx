@@ -921,15 +921,33 @@ describe('WARRIOR FIT UI integration across all pages', () => {
 
     await user.click(screen.getByRole('button', { name: /^cancel$/i }))
 
-    await user.click(screen.getByRole('button', { name: /new pos sale/i }))
-    const posScanBtn = await screen.findByRole('button', { name: /^scan$/i })
-    await user.click(posScanBtn)
+    const stopMock = vi.fn()
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: stopMock }] }),
+      },
+    })
+    Object.defineProperty(window, 'BarcodeDetector', {
+      configurable: true,
+      value: class {
+        detect = vi.fn().mockResolvedValue([{ rawValue: '8901234567890' }])
+      },
+    })
+    const readyStateSpy = vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(4)
+    const videoWidthSpy = vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(640)
 
-    const manualScanInput = await screen.findByLabelText(/usb \/ bluetooth scanner or manual entry/i)
-    await user.type(manualScanInput, '8901234567890')
-    await user.click(screen.getByRole('button', { name: /^apply$/i }))
+    try {
+      await user.click(screen.getByRole('button', { name: /new pos sale/i }))
+      const posScanBtn = await screen.findByRole('button', { name: /^scan$/i })
+      await user.click(posScanBtn)
 
-    expect(await screen.findByLabelText(/unit price for spartan whey isolate/i)).toHaveValue(4500)
+      expect(await screen.findByLabelText(/unit price for spartan whey isolate/i)).toHaveValue(4500)
+    } finally {
+      readyStateSpy.mockRestore()
+      videoWidthSpy.mockRestore()
+      delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector
+    }
   })
 
   it('paginates Warriors directory at 50 members per page', async () => {
@@ -1095,26 +1113,43 @@ describe('WARRIOR FIT UI integration across all pages', () => {
 
   it('scans a Digital Pass QR code in Check-In Station to check in the matching warrior', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<CheckInPage />, ['/check-in'])
-
-    await user.click(screen.getByRole('button', { name: /scan qr pass/i }))
-    expect(await screen.findByText(/scan digital pass qr code/i)).toBeInTheDocument()
-
-    // m-2 (Priya Nair, WF-102) has not checked in yet in mockAttendance
     const qrPayload = JSON.stringify({
       app: 'WARRIOR_FIT',
       id: 'm-2',
       code: 'WF-102',
       name: 'Priya Nair',
     })
-    const input = await screen.findByLabelText(/usb \/ bluetooth scanner or manual entry/i)
-    await user.click(input)
-    await user.paste(qrPayload)
-    await user.click(screen.getByRole('button', { name: /^apply$/i }))
-
-    const { checkInMember } = await import('@/services/attendanceService')
-    await waitFor(() => {
-      expect(checkInMember).toHaveBeenCalledWith('m-2')
+    const stopMock = vi.fn()
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: stopMock }] }),
+      },
     })
+    Object.defineProperty(window, 'BarcodeDetector', {
+      configurable: true,
+      value: class {
+        detect = vi.fn().mockResolvedValue([{ rawValue: qrPayload }])
+      },
+    })
+    const readyStateSpy = vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockReturnValue(4)
+    const videoWidthSpy = vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(640)
+
+    try {
+      renderWithProviders(<CheckInPage />, ['/check-in'])
+
+      await user.click(screen.getByRole('button', { name: /scan qr pass/i }))
+      expect(await screen.findByText(/scan digital pass qr code/i)).toBeInTheDocument()
+      expect(screen.queryByLabelText(/usb \/ bluetooth scanner/i)).not.toBeInTheDocument()
+
+      const { checkInMember } = await import('@/services/attendanceService')
+      await waitFor(() => {
+        expect(checkInMember).toHaveBeenCalledWith('m-2')
+      })
+    } finally {
+      readyStateSpy.mockRestore()
+      videoWidthSpy.mockRestore()
+      delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector
+    }
   })
 })

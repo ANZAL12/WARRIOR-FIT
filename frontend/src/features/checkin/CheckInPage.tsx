@@ -557,8 +557,7 @@ export function CheckInPage() {
         onDetected={handleQrPassDetected}
         formats={QR_FORMATS}
         title="Scan Digital Pass QR Code"
-        description="Point the camera at a warrior's Digital Pass QR code, or scan with a USB/Bluetooth scanner."
-        inputPlaceholder="Scan Digital Pass QR or type WF-ID (e.g., WF-101)..."
+        description="Point the camera at a warrior's Digital Pass QR code to check in automatically."
       />
     </div>
   )
