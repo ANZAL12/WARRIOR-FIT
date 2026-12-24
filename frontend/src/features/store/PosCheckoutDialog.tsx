@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Loader2, Minus, Plus, Search, ShoppingCart, Trash2, UserCheck, X } from 'lucide-react'
+import { Check, Loader2, Minus, Plus, ScanBarcode, Search, ShoppingCart, Trash2, UserCheck, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { MemberAvatar } from '@/components/shared/MemberAvatar'
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,8 @@ import { formatCurrency } from '@/lib/domain/calculations'
 import { usePermissions } from '@/hooks/useWarriorData'
 import { executePosCheckout, type ShopSaleWithItems } from '@/services/storeService'
 import type { GymStoreItemRow, MemberRow, PaymentMethod } from '@/types/database'
+import { BarcodeScannerDialog } from './BarcodeScannerDialog'
+import { findStoreItemByBarcode } from './ProductFormDialog'
 
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card', 'Bank Transfer']
 
@@ -64,6 +66,7 @@ export function PosCheckoutDialog({
   const [notes, setNotes] = useState('')
   const [cart, setCart] = useState<CartLine[]>([])
   const [productToAdd, setProductToAdd] = useState<string>('')
+  const [scannerOpen, setScannerOpen] = useState(false)
   const [idempotencyKey, setIdempotencyKey] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -150,6 +153,20 @@ export function PosCheckoutDialog({
       return [...prev, { item: found, quantity: 1, unitPrice: Number(found.selling_price) }]
     })
     setProductToAdd('')
+  }
+
+  const handleScanBarcodeToCart = (code: string) => {
+    const matched = findStoreItemByBarcode(storeItems, code)
+    if (!matched || matched.is_archived) {
+      toast.error(`No product found for barcode ${code}`)
+      return
+    }
+    if (matched.stock_quantity <= 0) {
+      toast.error(`${matched.name} is out of stock`)
+      return
+    }
+    handleAddToCart(matched.id)
+    toast.success(`Added ${matched.name} to cart`)
   }
 
   const grandTotal = cart.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0)
@@ -389,7 +406,7 @@ export function PosCheckoutDialog({
             <Label>Add Products</Label>
             <div className="flex gap-2">
               <Select value={productToAdd} onValueChange={handleAddToCart}>
-                <SelectTrigger>
+                <SelectTrigger className="flex-1 min-w-0">
                   <SelectValue placeholder="Select product to add..." />
                 </SelectTrigger>
                 <SelectContent>
@@ -401,6 +418,16 @@ export function PosCheckoutDialog({
                   ))}
                 </SelectContent>
               </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="shrink-0 h-9"
+                onClick={() => setScannerOpen(true)}
+              >
+                <ScanBarcode className="mr-1.5 h-4 w-4 text-brand-emerald" />
+                Scan
+              </Button>
             </div>
 
             {cart.length > 0 && (
@@ -541,6 +568,14 @@ export function PosCheckoutDialog({
           </DialogFooter>
         </form>
       </DialogContent>
+
+      <BarcodeScannerDialog
+        open={scannerOpen}
+        onOpenChange={setScannerOpen}
+        onDetected={handleScanBarcodeToCart}
+        title="Scan Product for POS"
+        description="Scan a product barcode to add it straight to the bill."
+      />
     </Dialog>
   )
 }

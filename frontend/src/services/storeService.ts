@@ -44,6 +44,8 @@ export async function fetchStoreItems(includeArchived = false): Promise<GymStore
 export async function upsertStoreItem(item: {
   id?: string
   sku?: string
+  barcode?: string | null
+  hadBarcode?: boolean
   name: string
   category: StoreCategory
   cost_price: number
@@ -55,6 +57,8 @@ export async function upsertStoreItem(item: {
   if (item.stock_quantity < 0) {
     throw new Error('Stock quantity cannot be negative.')
   }
+
+  const cleanBarcode = item.barcode?.trim() || null
 
   const basePayload = {
     name: item.name.trim(),
@@ -72,6 +76,11 @@ export async function upsertStoreItem(item: {
       .update({
         ...basePayload,
         ...(item.sku?.trim() ? { sku: item.sku.trim() } : {}),
+        ...(cleanBarcode !== null
+          ? { barcode: cleanBarcode }
+          : item.hadBarcode
+            ? { barcode: null }
+            : {}),
       })
       .eq('id', item.id)
       .select('*')
@@ -87,6 +96,7 @@ export async function upsertStoreItem(item: {
     .insert({
       ...basePayload,
       ...(item.sku?.trim() ? { sku: item.sku.trim() } : {}),
+      ...(cleanBarcode !== null ? { barcode: cleanBarcode } : {}),
     })
     .select('*')
     .single()

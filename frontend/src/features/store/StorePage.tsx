@@ -133,7 +133,7 @@ export function StorePage() {
     const q = searchQuery.trim().toLowerCase()
     if (!q) return items
     return items.filter((item) =>
-      [item.name, item.sku, item.category].join(' ').toLowerCase().includes(q),
+      [item.name, item.sku, item.barcode ?? '', item.category].join(' ').toLowerCase().includes(q),
     )
   }, [items, searchQuery])
 
@@ -374,7 +374,7 @@ export function StorePage() {
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search products by name, SKU, or category..."
+            placeholder="Search products by name, SKU, barcode, or category..."
             aria-label="Search store products"
           />
 
@@ -417,7 +417,8 @@ export function StorePage() {
                         <div className="min-w-0">
                           <h3 className="font-semibold text-sm truncate">{item.name}</h3>
                           <p className="text-xs font-mono text-muted-foreground">
-                            {item.sku} &middot; {item.category}
+                            {item.sku}
+                            {item.barcode ? ` · ${item.barcode}` : ''} &middot; {item.category}
                           </p>
                         </div>
                         {out ? (
@@ -808,6 +809,7 @@ export function StorePage() {
         open={productDialogOpen}
         onOpenChange={setProductDialogOpen}
         item={editingProduct}
+        existingItems={allItems}
         currencySymbol={currencySymbol}
         onSaved={refreshStore}
       />

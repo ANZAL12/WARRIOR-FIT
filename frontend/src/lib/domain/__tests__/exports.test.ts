@@ -35,6 +35,7 @@ describe('Financial & Backup exports', () => {
           can_view_members: true,
           can_view_member_details: true,
           can_manage_members: true,
+          can_export_warriors: false,
           can_view_checkin: true,
           can_view_accounts: false,
           can_view_profit_revenue: false,

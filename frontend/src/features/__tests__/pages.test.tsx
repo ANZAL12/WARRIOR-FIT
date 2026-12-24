@@ -270,6 +270,7 @@ const mockStoreItems: GymStoreItemRow[] = [
   {
     id: 'item-1',
     sku: 'WF-SKU-101',
+    barcode: '8901234567890',
     name: 'Spartan Whey Isolate',
     category: 'Supplements',
     cost_price: 3000,
@@ -355,6 +356,7 @@ const mockHooks = vi.hoisted(() => ({
   staffDetailsAllowed: true,
   logoUrl: null as string | null,
   logoPath: null as string | null,
+  membersOverride: null as MemberRow[] | null,
 }))
 
 vi.mock('@/hooks/useWarriorData', () => {
@@ -419,7 +421,7 @@ vi.mock('@/hooks/useWarriorData', () => {
     },
     useMembershipPlansQuery: () => mk(mockPlans),
     useTrainersQuery: () => mk(mockTrainers),
-    useMembersQuery: () => mk(mockMembers),
+    useMembersQuery: () => mk(mockHooks.membersOverride ?? mockMembers),
     useMemberDetailQuery: (id: string) =>
       mk(mockMembers.find((m) => m.id === id) ?? null),
     useAttendanceByDateQuery: () => mk(mockAttendance),
@@ -511,6 +513,8 @@ beforeAll(() => {
     unobserve() {}
     disconnect() {}
   }
+
+  window.scrollTo = vi.fn()
 })
 
 afterEach(() => {
@@ -519,6 +523,7 @@ afterEach(() => {
   mockHooks.staffDetailsAllowed = true
   mockHooks.logoUrl = null
   mockHooks.logoPath = null
+  mockHooks.membersOverride = null
   cleanup()
 })
 
@@ -713,6 +718,7 @@ describe('WARRIOR FIT UI integration across all pages', () => {
 
     await user.click(screen.getByRole('tab', { name: /staff & access/i }))
     expect(await screen.findByText(/Staff Visibility & Privilege Toggles/i)).toBeInTheDocument()
+    expect(screen.getByText('Allow Excel Export of Warriors')).toBeInTheDocument()
     expect(screen.getByText('@frontdesk1')).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: /gym info/i }))
@@ -879,5 +885,92 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     const confirmDeleteBtn = await screen.findByRole('button', { name: /delete staff/i })
     expect(confirmDeleteBtn).toHaveAttribute('data-variant', 'destructive')
     expect(confirmDeleteBtn.className).toContain('bg-destructive')
+  })
+
+  it('auto-fills product details when scanning or entering an existing barcode in Add Product and POS', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<StorePage />, ['/store'])
+
+    await user.click(screen.getByRole('button', { name: /add product/i }))
+    const barcodeInput = await screen.findByLabelText(/barcode \(optional\)/i)
+    await user.type(barcodeInput, '8901234567890')
+
+    expect(await screen.findByLabelText(/product name/i)).toHaveValue('Spartan Whey Isolate')
+    expect(screen.getByLabelText(/sku \(optional\)/i)).toHaveValue('WF-SKU-101')
+    expect(screen.getByLabelText(/selling price/i)).toHaveValue(4500)
+    expect(screen.getByText(/details auto-filled/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }))
+
+    await user.click(screen.getByRole('button', { name: /new pos sale/i }))
+    const posScanBtn = await screen.findByRole('button', { name: /^scan$/i })
+    await user.click(posScanBtn)
+
+    const manualScanInput = await screen.findByLabelText(/usb \/ bluetooth scanner or manual entry/i)
+    await user.type(manualScanInput, '8901234567890')
+    await user.click(screen.getByRole('button', { name: /^apply$/i }))
+
+    expect(await screen.findByLabelText(/unit price for spartan whey isolate/i)).toHaveValue(4500)
+  })
+
+  it('paginates Warriors directory at 50 members per page', async () => {
+    const user = userEvent.setup()
+    mockHooks.membersOverride = Array.from({ length: 65 }, (_, idx) => ({
+      ...mockMembers[0],
+      id: `m-page-${idx + 1}`,
+      member_code: `WF-${200 + idx + 1}`,
+      full_name: `Warrior Number ${String(idx + 1).padStart(2, '0')}`,
+      phone_number: `+91980000${String(idx + 1).padStart(4, '0')}`,
+    }))
+
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+    expect(screen.getByText(/showing 1–50 of 65 warriors/i)).toBeInTheDocument()
+    expect(screen.getByText('Warrior Number 01')).toBeInTheDocument()
+    expect(screen.getByText('Warrior Number 50')).toBeInTheDocument()
+    expect(screen.queryByText('Warrior Number 51')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    expect(screen.getByText(/showing 51–65 of 65 warriors/i)).toBeInTheDocument()
+    expect(screen.getByText('Warrior Number 51')).toBeInTheDocument()
+    expect(screen.getByText('Warrior Number 65')).toBeInTheDocument()
+    expect(screen.queryByText('Warrior Number 01')).not.toBeInTheDocument()
+  }, 15000)
+
+  it('defaults member photo camera to back camera (environment) and supports switching to front', async () => {
+    const user = userEvent.setup()
+    const stopMock = vi.fn()
+    const getUserMediaMock = vi.fn().mockResolvedValue({
+      getTracks: () => [{ stop: stopMock }],
+    })
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: getUserMediaMock },
+    })
+
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+    await user.click(screen.getByRole('button', { name: /add warrior/i }))
+
+    const phoneInput = await screen.findByLabelText(/phone number \*/i)
+    expect(phoneInput).toHaveAttribute('type', 'tel')
+    expect(phoneInput).toHaveAttribute('inputmode', 'tel')
+    expect(screen.getByLabelText(/^age$/i)).toHaveAttribute('inputmode', 'numeric')
+
+    const cameraBtn = await screen.findByRole('button', { name: /^camera$/i })
+    await user.click(cameraBtn)
+
+    await waitFor(() => {
+      expect(getUserMediaMock).toHaveBeenCalledWith({
+        video: { facingMode: { ideal: 'environment' } },
+      })
+    })
+
+    const switchBtn = await screen.findByRole('button', { name: /use front camera/i })
+    await user.click(switchBtn)
+
+    await waitFor(() => {
+      expect(getUserMediaMock).toHaveBeenCalledWith({
+        video: { facingMode: { ideal: 'user' } },
+      })
+    })
   })
 })

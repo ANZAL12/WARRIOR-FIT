@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { format, parseISO } from 'date-fns'
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Download,
   FileSpreadsheet,
   Loader2,
@@ -83,6 +85,21 @@ const BLOOD_GROUP_FILTERS: Array<'All' | BloodGroup> = [
   'AB+',
   'AB-',
 ]
+const WARRIORS_PAGE_SIZE = 50
+
+function buildVisiblePages(currentPage: number, totalPages: number): Array<number | 'ellipsis'> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1)
+  }
+  const pages: Array<number | 'ellipsis'> = [1]
+  const start = Math.max(2, currentPage - 1)
+  const end = Math.min(totalPages - 1, currentPage + 1)
+  if (start > 2) pages.push('ellipsis')
+  for (let p = start; p <= end; p += 1) pages.push(p)
+  if (end < totalPages - 1) pages.push('ellipsis')
+  pages.push(totalPages)
+  return pages
+}
 
 export function WarriorsPage() {
   const navigate = useNavigate()
@@ -97,6 +114,7 @@ export function WarriorsPage() {
     STATUS_FILTERS.includes(initialStatus) ? initialStatus : 'All',
   )
   const [bloodFilter, setBloodFilter] = useState<'All' | BloodGroup>('All')
+  const [currentPage, setCurrentPage] = useState(1)
   const [addOpen, setAddOpen] = useState(() => searchParams.get('new') === '1')
   const [importOpen, setImportOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
@@ -175,11 +193,32 @@ export function WarriorsPage() {
     })
   }, [enrichedMembers, statusFilter, bloodFilter, effectiveSearch, canViewMemberDetails])
 
+  const totalPages = Math.max(1, Math.ceil(filteredMembers.length / WARRIORS_PAGE_SIZE))
+  const safePage = Math.min(currentPage, totalPages)
+  const startIndex = (safePage - 1) * WARRIORS_PAGE_SIZE
+  const paginatedMembers = useMemo(
+    () => filteredMembers.slice(startIndex, startIndex + WARRIORS_PAGE_SIZE),
+    [filteredMembers, startIndex],
+  )
+  const visiblePages = useMemo(
+    () => buildVisiblePages(safePage, totalPages),
+    [safePage, totalPages],
+  )
+
+  const goToPage = (page: number) => {
+    const clamped = Math.max(1, Math.min(page, totalPages))
+    setCurrentPage(clamped)
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
+
   const resetFilters = () => {
     setLocalSearch('')
     setGlobalSearchQuery('')
     setStatusFilter('All')
     setBloodFilter('All')
+    setCurrentPage(1)
     setSearchParams({})
   }
 
@@ -200,7 +239,7 @@ export function WarriorsPage() {
     }
   }
 
-  const canExportWarriors = can('can_export_backups') && can('can_view_member_details')
+  const canExportWarriors = can('can_export_warriors') && can('can_view_member_details')
 
   const handleExportWarriors = async () => {
     if (members.length === 0) {
@@ -308,6 +347,7 @@ export function WarriorsPage() {
             value={localSearch || globalSearchQuery}
             onChange={(e) => {
               setLocalSearch(e.target.value)
+              setCurrentPage(1)
               if (globalSearchQuery) setGlobalSearchQuery('')
             }}
             placeholder="Search by name, WF-ID, phone, plan, or blood group..."
@@ -320,6 +360,7 @@ export function WarriorsPage() {
               onClick={() => {
                 setLocalSearch('')
                 setGlobalSearchQuery('')
+                setCurrentPage(1)
               }}
               aria-label="Clear search"
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
@@ -331,7 +372,10 @@ export function WarriorsPage() {
 
         <Select
           value={bloodFilter}
-          onValueChange={(v) => setBloodFilter(v as 'All' | BloodGroup)}
+          onValueChange={(v) => {
+            setBloodFilter(v as 'All' | BloodGroup)
+            setCurrentPage(1)
+          }}
         >
           <SelectTrigger className="w-full sm:w-44" aria-label="Filter by blood group">
             <SelectValue placeholder="Blood Group" />
@@ -356,6 +400,7 @@ export function WarriorsPage() {
               type="button"
               onClick={() => {
                 setStatusFilter(status)
+                setCurrentPage(1)
                 if (status === 'All') {
                   searchParams.delete('status')
                 } else {
@@ -413,8 +458,9 @@ export function WarriorsPage() {
           }
         />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {filteredMembers.map(({ member, planName, summary }) => {
+        <div className="space-y-4">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {paginatedMembers.map(({ member, planName, summary }) => {
             const reminderText = buildMemberReminderMessage(member, gymName, currencySymbol)
             const countdownText =
               summary.status === 'Frozen'
@@ -535,6 +581,64 @@ export function WarriorsPage() {
               </Card>
             )
           })}
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-border/70 pt-4">
+            <p className="text-xs text-muted-foreground tabular-nums">
+              Showing {startIndex + 1}&ndash;
+              {Math.min(startIndex + WARRIORS_PAGE_SIZE, filteredMembers.length)} of{' '}
+              {filteredMembers.length} warrior{filteredMembers.length === 1 ? '' : 's'}
+            </p>
+
+            {totalPages > 1 && (
+              <nav aria-label="Warriors pagination" className="flex items-center gap-1 flex-wrap">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 px-2.5 text-xs"
+                  disabled={safePage <= 1}
+                  onClick={() => goToPage(safePage - 1)}
+                >
+                  <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+                  Prev
+                </Button>
+                {visiblePages.map((item, idx) =>
+                  item === 'ellipsis' ? (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      className="px-1.5 text-xs text-muted-foreground select-none"
+                    >
+                      &hellip;
+                    </span>
+                  ) : (
+                    <Button
+                      key={item}
+                      type="button"
+                      size="sm"
+                      variant={item === safePage ? 'default' : 'outline'}
+                      className="h-8 min-w-8 px-2 text-xs tabular-nums"
+                      aria-current={item === safePage ? 'page' : undefined}
+                      onClick={() => goToPage(item)}
+                    >
+                      {item}
+                    </Button>
+                  ),
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 px-2.5 text-xs"
+                  disabled={safePage >= totalPages}
+                  onClick={() => goToPage(safePage + 1)}
+                >
+                  Next
+                  <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                </Button>
+              </nav>
+            )}
+          </div>
         </div>
       )}
 

@@ -7,6 +7,7 @@ import {
   Expand,
   Loader2,
   RotateCcw,
+  SwitchCamera,
   Trash2,
   Upload,
   X,
@@ -161,6 +162,7 @@ export function MemberFormDialog({
   const [isCompressingPhoto, setIsCompressingPhoto] = useState(false)
   const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
+  const [cameraFacingMode, setCameraFacingMode] = useState<'environment' | 'user'>('environment')
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [fullScreenPreview, setFullScreenPreview] = useState(false)
   const [zoom, setZoom] = useState(1)
@@ -197,13 +199,18 @@ export function MemberFormDialog({
 
   // Reset form values when dialog opens or member changes
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      streamRef.current = null
+      return
+    }
     setPhotoFile(null)
     setPhotoSizeSummary(null)
     setIsCompressingPhoto(false)
     setRemoveExistingPhoto(false)
     setCameraError(null)
     setCameraOpen(false)
+    setCameraFacingMode('environment')
 
     if (member) {
       form.reset({
@@ -332,17 +339,25 @@ export function MemberFormDialog({
     void applyOptimizedPhoto(file)
   }
 
-  const startCamera = async () => {
+  const startCamera = async (mode: 'environment' | 'user' = 'environment') => {
     setCameraError(null)
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError('Camera capture is not supported in this browser.')
       return
     }
+    streamRef.current?.getTracks().forEach((t) => t.stop())
+    streamRef.current = null
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
-      })
+      let stream: MediaStream
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: mode } },
+        })
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true })
+      }
       streamRef.current = stream
+      setCameraFacingMode(mode)
       setCameraOpen(true)
       setTimeout(() => {
         if (videoRef.current) {
@@ -559,7 +574,12 @@ export function MemberFormDialog({
                     )}
                     {photoPreviewUrl ? 'Replace Photo' : 'Gallery / File'}
                   </Button>
-                  <Button type="button" variant="outline" size="sm" onClick={startCamera}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void startCamera('environment')}
+                  >
                     <Camera className="mr-1.5 h-3.5 w-3.5" />
                     Camera
                   </Button>
@@ -606,13 +626,28 @@ export function MemberFormDialog({
                     muted
                     className="w-full max-h-56 rounded object-cover"
                   />
-                  <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={stopCamera}>
-                      Cancel
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        void startCamera(
+                          cameraFacingMode === 'environment' ? 'user' : 'environment',
+                        )
+                      }
+                    >
+                      <SwitchCamera className="mr-1.5 h-3.5 w-3.5" />
+                      {cameraFacingMode === 'environment' ? 'Use Front Camera' : 'Use Back Camera'}
                     </Button>
-                    <Button type="button" size="sm" onClick={capturePhoto}>
-                      Capture Snapshot
-                    </Button>
+                    <div className="flex gap-2 ml-auto">
+                      <Button type="button" variant="outline" size="sm" onClick={stopCamera}>
+                        Cancel
+                      </Button>
+                      <Button type="button" size="sm" onClick={capturePhoto}>
+                        Capture Snapshot
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -636,6 +671,9 @@ export function MemberFormDialog({
                   <Label htmlFor="phone_number">Phone Number *</Label>
                   <Input
                     id="phone_number"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
                     {...form.register('phone_number')}
                     placeholder="+91 9876543210"
                   />
@@ -695,7 +733,14 @@ export function MemberFormDialog({
 
                   <div className="space-y-1.5">
                     <Label htmlFor="age">Age</Label>
-                    <Input id="age" type="number" min="10" max="110" {...form.register('age')} />
+                    <Input
+                      id="age"
+                      type="number"
+                      inputMode="numeric"
+                      min="10"
+                      max="110"
+                      {...form.register('age')}
+                    />
                   </div>
                 </div>
 
@@ -705,6 +750,7 @@ export function MemberFormDialog({
                     <Input
                       id="height_cm"
                       type="number"
+                      inputMode="decimal"
                       step="0.1"
                       placeholder="175"
                       {...form.register('height_cm')}
@@ -720,6 +766,7 @@ export function MemberFormDialog({
                     <Input
                       id="weight_kg"
                       type="number"
+                      inputMode="decimal"
                       step="0.1"
                       placeholder="72"
                       {...form.register('weight_kg')}
@@ -890,6 +937,7 @@ export function MemberFormDialog({
                   <Input
                     id="discount_amount"
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     {...form.register('discount_amount', {
                       valueAsNumber: true,
@@ -908,6 +956,7 @@ export function MemberFormDialog({
                   <Input
                     id="total_fee"
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     {...form.register('total_fee', {
                       valueAsNumber: true,
@@ -960,6 +1009,7 @@ export function MemberFormDialog({
                         <Input
                           id="paid_now"
                           type="number"
+                          inputMode="decimal"
                           min="0"
                           max={watchedTotalFee}
                           {...form.register('paid_now', { valueAsNumber: true })}

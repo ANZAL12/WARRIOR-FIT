@@ -7,6 +7,7 @@ export const DEFAULT_STAFF_PERMISSIONS: StaffPermissions = {
   can_view_members: true,
   can_view_member_details: true,
   can_manage_members: true,
+  can_export_warriors: false,
   can_view_checkin: true,
   can_view_accounts: false,
   can_view_profit_revenue: false,
@@ -42,6 +43,12 @@ export const STAFF_PERMISSION_ITEMS: StaffPermissionDefinition[] = [
     key: 'can_manage_members',
     label: 'Allow Add / Edit / Renew / Freeze Members',
     description: 'Allow staff to register warriors, collect membership payments, and edit profiles.',
+  },
+  {
+    key: 'can_export_warriors',
+    label: 'Allow Excel Export of Warriors',
+    description:
+      'Allow staff to export all warrior details, phone numbers, and fee balances to an Excel file.',
   },
   {
     key: 'can_view_checkin',

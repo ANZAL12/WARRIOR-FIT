@@ -5,6 +5,7 @@ export interface StaffPermissions {
   can_view_members: boolean
   can_view_member_details: boolean
   can_manage_members: boolean
+  can_export_warriors: boolean
   can_view_checkin: boolean
   can_view_accounts: boolean
   can_view_profit_revenue: boolean
@@ -155,6 +156,7 @@ export interface GymExpenseRow {
 export interface GymStoreItemRow {
   id: string
   sku: string
+  barcode?: string | null
   name: string
   category: StoreCategory
   cost_price: number

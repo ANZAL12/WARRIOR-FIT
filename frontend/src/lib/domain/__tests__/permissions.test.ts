@@ -16,6 +16,7 @@ describe('Admin & Staff permissions model', () => {
     expect(hasPermission(admin, settingsWithRestrictedStaff, 'can_view_members')).toBe(true)
     expect(hasPermission(admin, settingsWithRestrictedStaff, 'can_view_member_details')).toBe(true)
     expect(hasPermission(admin, settingsWithRestrictedStaff, 'can_view_profit_revenue')).toBe(true)
+    expect(hasPermission(admin, settingsWithRestrictedStaff, 'can_export_warriors')).toBe(true)
     expect(hasPermission(admin, settingsWithRestrictedStaff, 'can_export_backups')).toBe(true)
   })
 
@@ -25,6 +26,7 @@ describe('Admin & Staff permissions model', () => {
     expect(hasPermission(staff, settingsWithRestrictedStaff, 'can_view_members')).toBe(false)
     expect(hasPermission(staff, settingsWithRestrictedStaff, 'can_view_member_details')).toBe(false)
     expect(hasPermission(staff, settingsWithRestrictedStaff, 'can_view_profit_revenue')).toBe(false)
+    expect(hasPermission(staff, settingsWithRestrictedStaff, 'can_export_warriors')).toBe(false)
   })
 
   it('denies all privileges when account is deactivated', () => {
