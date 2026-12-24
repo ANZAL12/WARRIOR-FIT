@@ -16,6 +16,7 @@ import {
   calculateFinancialSummary,
   calculateMembershipStatus,
 } from './calculations'
+import { getDisplayMemberAge } from './dates'
 
 const UTF8_BOM = '\uFEFF'
 
@@ -487,6 +488,7 @@ export async function buildWarriorsDirectoryWorkbook(input: {
     { header: 'Email', key: 'email', width: 24 },
     { header: 'Blood Group', key: 'blood_group', width: 13 },
     { header: 'Gender', key: 'gender', width: 11 },
+    { header: 'Date of Birth', key: 'date_of_birth', width: 14 },
     { header: 'Age', key: 'age', width: 8 },
     { header: 'Height (cm)', key: 'height_cm', width: 12 },
     { header: 'Weight (kg)', key: 'weight_kg', width: 12 },
@@ -532,7 +534,8 @@ export async function buildWarriorsDirectoryWorkbook(input: {
         email: m.email ?? '',
         blood_group: m.blood_group,
         gender: m.gender,
-        age: m.age ?? '',
+        date_of_birth: m.date_of_birth ?? '',
+        age: getDisplayMemberAge(m) ?? '',
         height_cm: m.height_cm ?? '',
         weight_kg: m.weight_kg ?? '',
         bmi: bmi ? bmi.bmi : '',

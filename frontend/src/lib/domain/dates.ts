@@ -184,3 +184,48 @@ export function isDateInPeriod(dateInput: string, period: PeriodOption): boolean
   const dateOnly = dateInput.slice(0, 10)
   return dateOnly >= period.startDate && dateOnly <= period.endDate
 }
+
+export function calculateAgeFromDob(
+  dateOfBirth: string | null | undefined,
+  referenceDate: Date = new Date(),
+): number | null {
+  if (!dateOfBirth) return null
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateOfBirth.trim())
+  if (!match) return null
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const parsed = new Date(year, month - 1, day)
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null
+  }
+
+  const refYear = referenceDate.getFullYear()
+  const refMonth = referenceDate.getMonth() + 1
+  const refDay = referenceDate.getDate()
+
+  if (
+    year > refYear ||
+    (year === refYear && (month > refMonth || (month === refMonth && day > refDay)))
+  ) {
+    return null
+  }
+
+  let age = refYear - year
+  if (refMonth < month || (refMonth === month && refDay < day)) {
+    age -= 1
+  }
+  return age >= 0 ? age : null
+}
+
+export function getDisplayMemberAge(
+  member: { date_of_birth?: string | null; age?: number | null },
+  referenceDate: Date = new Date(),
+): number | null {
+  return calculateAgeFromDob(member.date_of_birth, referenceDate) ?? member.age ?? null
+}

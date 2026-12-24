@@ -116,6 +116,19 @@ export function buildBroadcastTemplate(
   ].join('\n')
 }
 
+export function buildBirthdayWishMessage(
+  member: Pick<MemberRow, 'full_name' | 'member_code'>,
+  gymName = 'WARRIOR FIT',
+): string {
+  return [
+    `🎂 *HAPPY BIRTHDAY, ${member.full_name.toUpperCase()}!* 🎉`,
+    ``,
+    `Wishing you a year filled with strength, health, and new personal records from all of us at *${gymName}*! 💪⚔️`,
+    ``,
+    `*Train. Track. Grow.* 🔥`,
+  ].join('\n')
+}
+
 export async function shareTextOrFallback(
   title: string,
   text: string,

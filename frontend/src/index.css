@@ -129,10 +129,20 @@
   }
 
   html,
-  body {
+  body,
+  #root {
     @apply bg-background text-foreground font-sans;
+    width: 100%;
+    max-width: 100%;
     overflow-x: clip;
+    overscroll-behavior-x: none;
+    touch-action: pan-y;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  .overflow-x-auto {
+    touch-action: pan-x pan-y;
+    overscroll-behavior-x: contain;
   }
 
   .tabular-nums {

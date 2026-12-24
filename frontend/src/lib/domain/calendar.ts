@@ -158,6 +158,62 @@ export interface MemberExpiryMarker {
   kind: 'expiry' | 'freeze_end'
 }
 
+export interface MemberBirthdayMarker {
+  id: string
+  memberId: string
+  memberCode: string
+  fullName: string
+  date: string
+  dateOfBirth: string
+  turningAge: number | null
+}
+
+function isLeapYear(year: number): boolean {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+}
+
+export function buildMemberBirthdayMarkersForMonth(
+  members: MemberRow[],
+  monthDate: Date,
+): MemberBirthdayMarker[] {
+  const gridDays = buildMonthGridDays(monthDate)
+  const visibleYears = Array.from(new Set(gridDays.map((d) => d.getFullYear())))
+  const visibleDateSet = new Set(gridDays.map((d) => format(d, 'yyyy-MM-dd')))
+  const markers: MemberBirthdayMarker[] = []
+
+  for (const m of members) {
+    if (m.archived_at || !m.date_of_birth) continue
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(m.date_of_birth.trim())
+    if (!match) continue
+
+    const birthYear = Number(match[1])
+    const birthMonth = Number(match[2])
+    const birthDay = Number(match[3])
+
+    for (const year of visibleYears) {
+      if (year < birthYear) continue
+      // Map Feb 29 birthdays onto Feb 28 in non-leap years so they still show cleanly
+      const occurrenceDay =
+        birthMonth === 2 && birthDay === 29 && !isLeapYear(year) ? 28 : birthDay
+      const dateStr = `${String(year).padStart(4, '0')}-${String(birthMonth).padStart(2, '0')}-${String(occurrenceDay).padStart(2, '0')}`
+      if (!visibleDateSet.has(dateStr)) continue
+
+      const turning = year - birthYear
+      markers.push({
+        id: `bday-${m.id}-${dateStr}`,
+        memberId: m.id,
+        memberCode: m.member_code,
+        fullName: m.full_name,
+        date: dateStr,
+        dateOfBirth: m.date_of_birth,
+        turningAge: turning > 0 && turning <= 120 ? turning : null,
+      })
+    }
+  }
+
+  return markers.sort((a, b) => a.fullName.localeCompare(b.fullName))
+}
+
 export function buildMemberExpiryMarkers(members: MemberRow[]): MemberExpiryMarker[] {
   const markers: MemberExpiryMarker[] = []
   for (const m of members) {

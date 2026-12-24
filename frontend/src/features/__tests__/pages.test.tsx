@@ -993,7 +993,7 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     const emergencyInput = screen.getByLabelText(/emergency contact/i)
     expect(emergencyInput).toHaveAttribute('type', 'tel')
     expect(emergencyInput).toHaveAttribute('inputmode', 'tel')
-    expect(screen.getByLabelText(/^age$/i)).toHaveAttribute('inputmode', 'numeric')
+    expect(screen.getByLabelText(/date of birth/i)).toHaveAttribute('type', 'date')
 
     const cameraBtn = await screen.findByRole('button', { name: /^camera$/i })
     await user.click(cameraBtn)
@@ -1173,5 +1173,80 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     await user.click(screen.getByRole('button', { name: /new pos sale/i }))
     expect(await screen.findByLabelText(/search warrior/i)).toBeInTheDocument()
     expect(document.activeElement?.tagName).not.toBe('INPUT')
+  })
+
+  it('uses ZXing camera fallback instead of showing unsupported error when BarcodeDetector is missing (iPhone Safari)', async () => {
+    const user = userEvent.setup()
+    delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector
+    const stopMock = vi.fn()
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: stopMock }] }),
+      },
+    })
+
+    renderWithProviders(<StorePage />, ['/store'])
+    await user.click(screen.getByRole('button', { name: /add product/i }))
+    const scanBtn = await screen.findByRole('button', { name: /^scan$/i })
+    await user.click(scanBtn)
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /front/i })).toBeInTheDocument()
+    })
+    expect(
+      screen.queryByText(/live camera decoding is not supported by this browser/i),
+    ).not.toBeInTheDocument()
+  })
+
+  it('captures Date of Birth instead of Age when adding a warrior and marks birthdays on Admin calendar only', async () => {
+    const user = userEvent.setup()
+    const today = new Date()
+    const mm = String(today.getMonth() + 1).padStart(2, '0')
+    const dd = String(today.getDate()).padStart(2, '0')
+    const dobYear = today.getFullYear() - 25
+    const dobStr = `${dobYear}-${mm}-${dd}`
+
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+    await user.click(screen.getByRole('button', { name: /add warrior/i }))
+
+    expect(await screen.findByLabelText(/date of birth/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^age$/i)).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/full name/i), 'Rohan Kapoor')
+    await user.type(screen.getByLabelText(/phone number/i), '+919844445566')
+    await user.type(screen.getByLabelText(/date of birth/i), dobStr)
+    expect(screen.getByText('25 yrs')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /register warrior/i }))
+    const { createMemberWithPayment } = await import('@/services/membersService')
+    await waitFor(() => {
+      expect(createMemberWithPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          full_name: 'Rohan Kapoor',
+          date_of_birth: dobStr,
+          age: 25,
+        }),
+      )
+    })
+    cleanup()
+
+    mockHooks.membersOverride = [
+      {
+        ...mockMembers[0],
+        date_of_birth: dobStr,
+      },
+    ]
+    mockHooks.role = 'admin'
+    renderWithProviders(<CalendarPage />, ['/calendar'])
+    expect(screen.getByLabelText(/show birthdays/i)).toBeInTheDocument()
+    expect(screen.getByText(/turns 25/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /wish/i })).toBeInTheDocument()
+    cleanup()
+
+    mockHooks.role = 'staff'
+    renderWithProviders(<CalendarPage />, ['/calendar'])
+    expect(screen.queryByLabelText(/show birthdays/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/turns 25/i)).not.toBeInTheDocument()
   })
 })

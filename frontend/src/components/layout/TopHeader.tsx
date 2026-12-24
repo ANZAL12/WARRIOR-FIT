@@ -97,7 +97,7 @@ export function TopHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border/80 bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/85 lg:px-6">
+    <header className="sticky top-0 z-20 flex h-16 w-full max-w-full min-w-0 items-center gap-3 overflow-x-clip border-b border-border/80 bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/85 lg:px-6">
       {/* Mobile compact brand */}
       <div className="flex items-center md:hidden min-w-0">
         <NavLink to="/" className="flex items-center min-w-0">

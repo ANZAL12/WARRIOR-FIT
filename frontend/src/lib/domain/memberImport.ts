@@ -1,6 +1,6 @@
 import { format, isValid, parse } from 'date-fns'
 import Papa from 'papaparse'
-import { calculateExpiryDate } from '@/lib/domain/dates'
+import { calculateAgeFromDob, calculateExpiryDate } from '@/lib/domain/dates'
 import type { CreateMemberPayload } from '@/services/membersService'
 import type {
   BloodGroup,
@@ -16,6 +16,7 @@ export type ImportFieldKey =
   | 'email'
   | 'blood_group'
   | 'gender'
+  | 'date_of_birth'
   | 'age'
   | 'height_cm'
   | 'weight_kg'
@@ -131,6 +132,11 @@ export const IMPORT_FIELD_DEFINITIONS: ImportFieldDefinition[] = [
     key: 'email',
     label: 'Email',
     aliases: ['email', 'emailid', 'emailaddress', 'mail'],
+  },
+  {
+    key: 'date_of_birth',
+    label: 'Date of Birth',
+    aliases: ['dob', 'dateofbirth', 'birthdate', 'birthday'],
   },
   {
     key: 'age',
@@ -505,6 +511,7 @@ export function validateWarriorImportRows(
     const emailRaw = getMappedCell(row, mapping, 'email')
     const bloodRaw = getMappedCell(row, mapping, 'blood_group')
     const genderRaw = getMappedCell(row, mapping, 'gender')
+    const dobRaw = getMappedCell(row, mapping, 'date_of_birth')
     const ageRaw = getMappedCell(row, mapping, 'age')
     const heightRaw = getMappedCell(row, mapping, 'height_cm')
     const weightRaw = getMappedCell(row, mapping, 'weight_kg')
@@ -553,8 +560,19 @@ export function validateWarriorImportRows(
       }
     }
 
-    let age: number | null = null
-    if (ageRaw) {
+    let dateOfBirth: string | null = null
+    if (dobRaw) {
+      const parsedDob = parseFlexibleDate(dobRaw)
+      const derivedAge = parsedDob ? calculateAgeFromDob(parsedDob) : null
+      if (!parsedDob || derivedAge === null || derivedAge < 10 || derivedAge > 110) {
+        errors.push(`Invalid Date of Birth "${dobRaw}" (must yield age 10–110)`)
+      } else {
+        dateOfBirth = parsedDob
+      }
+    }
+
+    let age: number | null = dateOfBirth ? calculateAgeFromDob(dateOfBirth) : null
+    if (age === null && ageRaw) {
       const parsedAge = Number(ageRaw)
       if (!Number.isInteger(parsedAge) || parsedAge < 10 || parsedAge > 110) {
         errors.push(`Invalid age "${ageRaw}" (must be 10–110)`)
@@ -688,6 +706,7 @@ export function validateWarriorImportRows(
             photo_path: null,
             blood_group: bloodGroup,
             gender,
+            date_of_birth: dateOfBirth,
             age,
             height_cm: heightCm,
             weight_kg: weightKg,
@@ -753,7 +772,7 @@ export async function buildWarriorImportTemplateWorkbook(
     { header: 'Paid Amount', key: 'paid_amount', width: 14 },
     { header: 'Payment Method', key: 'payment_method', width: 16 },
     { header: 'Email', key: 'email', width: 24 },
-    { header: 'Age', key: 'age', width: 8 },
+    { header: 'Date of Birth', key: 'date_of_birth', width: 14 },
     { header: 'Height (cm)', key: 'height_cm', width: 12 },
     { header: 'Weight (kg)', key: 'weight_kg', width: 12 },
     { header: 'Emergency Contact', key: 'emergency_contact', width: 20 },
@@ -774,7 +793,7 @@ export async function buildWarriorImportTemplateWorkbook(
       paid_amount: sampleFee,
       payment_method: 'UPI',
       email: 'vikram@example.com',
-      age: 26,
+      date_of_birth: '2000-05-14',
       height_cm: 176,
       weight_kg: 74,
       emergency_contact: 'Meera Singh (+919811110099)',
@@ -792,7 +811,7 @@ export async function buildWarriorImportTemplateWorkbook(
       paid_amount: Math.round(sampleFee / 2),
       payment_method: 'Cash',
       email: '',
-      age: 24,
+      date_of_birth: '2002-09-22',
       height_cm: 163,
       weight_kg: 58,
       emergency_contact: '',

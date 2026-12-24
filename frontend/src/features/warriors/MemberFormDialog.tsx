@@ -40,6 +40,7 @@ import { compressImageForUpload, formatBytes } from '@/lib/imageCompression'
 import { calculateBalanceDue, calculateBmi, formatCurrency } from '@/lib/domain/calculations'
 import { cn } from '@/lib/utils'
 import {
+  calculateAgeFromDob,
   calculateExpiryDate,
   getJoiningDateFromPreset,
   type JoiningDatePreset,
@@ -78,14 +79,16 @@ const optionalPositiveNumber = z
     message: 'Must be greater than zero',
   })
 
-const optionalAgeSchema = z
+const optionalDobSchema = z
   .string()
   .trim()
   .refine(
-    (v) =>
-      v === '' ||
-      (Number.isInteger(Number(v)) && Number(v) >= 10 && Number(v) <= 110),
-    { message: 'Enter an age between 10 and 110' },
+    (v) => {
+      if (v === '') return true
+      const age = calculateAgeFromDob(v)
+      return age !== null && age >= 10 && age <= 110
+    },
+    { message: 'Enter a valid DOB (age 10 to 110)' },
   )
 
 const memberFormSchema = z
@@ -101,7 +104,7 @@ const memberFormSchema = z
       .refine((v) => v === '' || z.string().email().safeParse(v).success, 'Invalid email'),
     blood_group: z.enum(['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']),
     gender: z.enum(['Male', 'Female', 'Other']),
-    age: optionalAgeSchema,
+    date_of_birth: optionalDobSchema,
     height_cm: optionalPositiveNumber,
     weight_kg: optionalPositiveNumber,
     emergency_contact: z.string().trim(),
@@ -184,7 +187,7 @@ export function MemberFormDialog({
       email: '',
       blood_group: 'O+',
       gender: 'Male',
-      age: '',
+      date_of_birth: '',
       height_cm: '',
       weight_kg: '',
       emergency_contact: '',
@@ -223,7 +226,7 @@ export function MemberFormDialog({
         email: member.email ?? '',
         blood_group: member.blood_group,
         gender: member.gender,
-        age: member.age ? String(member.age) : '',
+        date_of_birth: member.date_of_birth ?? '',
         height_cm: member.height_cm ? String(member.height_cm) : '',
         weight_kg: member.weight_kg ? String(member.weight_kg) : '',
         emergency_contact: member.emergency_contact ?? '',
@@ -252,7 +255,7 @@ export function MemberFormDialog({
         email: '',
         blood_group: 'O+',
         gender: 'Male',
-        age: '',
+        date_of_birth: '',
         height_cm: '',
         weight_kg: '',
         emergency_contact: '',
@@ -299,6 +302,8 @@ export function MemberFormDialog({
 
   const watchedHeight = form.watch('height_cm')
   const watchedWeight = form.watch('weight_kg')
+  const watchedDob = form.watch('date_of_birth')
+  const derivedAgeFromDob = calculateAgeFromDob(watchedDob)
   const watchedPlanId = form.watch('membership_plan_id')
   const watchedStart = form.watch('start_date')
   const watchedTotalFee = form.watch('total_fee')
@@ -499,7 +504,10 @@ export function MemberFormDialog({
           photo_path: nextPhotoPath,
           blood_group: values.blood_group,
           gender: values.gender,
-          age: values.age ? Number(values.age) : null,
+          date_of_birth: values.date_of_birth || null,
+          age: values.date_of_birth
+            ? calculateAgeFromDob(values.date_of_birth)
+            : (member.date_of_birth ? null : member.age),
           height_cm: values.height_cm ? Number(values.height_cm) : null,
           weight_kg: values.weight_kg ? Number(values.weight_kg) : null,
           trainer_id: null,
@@ -534,7 +542,8 @@ export function MemberFormDialog({
           photo_path: nextPhotoPath,
           blood_group: values.blood_group,
           gender: values.gender,
-          age: values.age ? Number(values.age) : null,
+          date_of_birth: values.date_of_birth || null,
+          age: values.date_of_birth ? calculateAgeFromDob(values.date_of_birth) : null,
           height_cm: values.height_cm ? Number(values.height_cm) : null,
           weight_kg: values.weight_kg ? Number(values.weight_kg) : null,
           batch_timing: 'Flexible',
@@ -763,16 +772,26 @@ export function MemberFormDialog({
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="age">Age</Label>
+                  <div className="col-span-2 sm:col-span-1 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="date_of_birth">Date of Birth</Label>
+                      {derivedAgeFromDob !== null && (
+                        <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                          {derivedAgeFromDob} yrs
+                        </span>
+                      )}
+                    </div>
                     <Input
-                      id="age"
-                      type="number"
-                      inputMode="numeric"
-                      min="10"
-                      max="110"
-                      {...form.register('age')}
+                      id="date_of_birth"
+                      type="date"
+                      max={todayStr}
+                      {...form.register('date_of_birth')}
                     />
+                    {form.formState.errors.date_of_birth && (
+                      <p className="text-xs text-destructive">
+                        {form.formState.errors.date_of_birth.message}
+                      </p>
+                    )}
                   </div>
                 </div>
 

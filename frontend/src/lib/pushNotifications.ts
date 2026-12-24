@@ -28,7 +28,7 @@ export function getDevicePushEnvironment(): DevicePushEnvironment {
   const isAndroid = /Android/i.test(ua)
   const navWithStandalone = navigator as Navigator & { standalone?: boolean }
   const isStandalone =
-    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
     navWithStandalone.standalone === true
 
   const supportsNotifications = 'Notification' in window

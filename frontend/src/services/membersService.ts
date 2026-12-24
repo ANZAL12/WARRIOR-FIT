@@ -114,6 +114,7 @@ export interface CreateMemberPayload {
   blood_group: BloodGroup
   gender: Gender
   age: number | null
+  date_of_birth?: string | null
   height_cm: number | null
   weight_kg: number | null
   batch_timing: string
@@ -149,6 +150,7 @@ export async function createMemberWithPayment(
     p_email: payload.email,
     p_photo_path: payload.photo_path,
     p_age: payload.age,
+    p_date_of_birth: payload.date_of_birth ?? null,
     p_height_cm: payload.height_cm,
     p_weight_kg: payload.weight_kg,
     p_batch_timing: payload.batch_timing,
@@ -178,6 +180,7 @@ export async function updateMemberProfile(
       | 'blood_group'
       | 'gender'
       | 'age'
+      | 'date_of_birth'
       | 'height_cm'
       | 'weight_kg'
       | 'batch_timing'

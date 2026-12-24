@@ -44,7 +44,7 @@ import {
   calculateMembershipStatus,
   formatCurrency,
 } from '@/lib/domain/calculations'
-import { calculateMembershipProgress } from '@/lib/domain/dates'
+import { calculateMembershipProgress, getDisplayMemberAge } from '@/lib/domain/dates'
 import {
   buildMemberReminderMessage,
   buildWhatsAppUrl,
@@ -241,7 +241,11 @@ export function MemberDetailPage() {
               </div>
               <p className="text-xs text-muted-foreground">
                 {member.gender}
-                {member.age ? ` • ${member.age} yrs` : ''} &middot; {member.phone_number}
+                {getDisplayMemberAge(member) !== null ? ` • ${getDisplayMemberAge(member)} yrs` : ''}
+                {member.date_of_birth
+                  ? ` • DOB ${format(parseISO(member.date_of_birth), 'dd MMM yyyy')}`
+                  : ''}
+                {' '}&middot; {member.phone_number}
               </p>
             </div>
           </div>

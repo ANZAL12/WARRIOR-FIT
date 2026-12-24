@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  calculateAgeFromDob,
   calculateExpiryDate,
   calculateMembershipProgress,
   calculateRenewalStartDate,
   getAccountingPeriodOptions,
+  getDisplayMemberAge,
   getJoiningDateFromPreset,
   isDateInPeriod,
   previewEarlyUnfreeze,
@@ -95,6 +97,20 @@ describe('Membership date, freeze, renewal & period calculations', () => {
       reclaimedDays: 0,
       newExpiryDate: '2027-01-15',
     })
+  })
+
+  it('derives accurate age from date of birth across birthday boundaries', () => {
+    const ref = new Date('2026-12-24T10:00:00')
+    expect(calculateAgeFromDob('2000-12-24', ref)).toBe(26)
+    expect(calculateAgeFromDob('2000-12-25', ref)).toBe(25)
+    expect(calculateAgeFromDob('2000-01-10', ref)).toBe(26)
+    expect(calculateAgeFromDob('2027-01-01', ref)).toBeNull()
+    expect(calculateAgeFromDob('invalid', ref)).toBeNull()
+
+    expect(
+      getDisplayMemberAge({ date_of_birth: '1998-06-15', age: 25 }, ref),
+    ).toBe(28)
+    expect(getDisplayMemberAge({ date_of_birth: null, age: 30 }, ref)).toBe(30)
   })
 
   it('computes membership progress and 12-month accounting periods', () => {

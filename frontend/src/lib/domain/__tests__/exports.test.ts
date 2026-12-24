@@ -55,6 +55,7 @@ describe('Financial & Backup exports', () => {
           photo_path: null,
           blood_group: 'O+',
           gender: 'Male',
+          date_of_birth: '2000-06-15',
           age: 26,
           height_cm: 175,
           weight_kg: 72,
@@ -261,6 +262,7 @@ describe('Financial & Backup exports', () => {
           photo_path: null,
           blood_group: 'O+',
           gender: 'Male',
+          date_of_birth: '2000-06-15',
           age: 26,
           height_cm: 175,
           weight_kg: 72,
@@ -296,6 +298,7 @@ describe('Financial & Backup exports', () => {
     const dir = wb.getWorksheet('Warriors Directory')!
     const headerRow = dir.getRow(1).values as Array<string | undefined>
     expect(headerRow).toContain('Member Code')
+    expect(headerRow).toContain('Date of Birth')
     expect(headerRow).toContain('BMI')
     expect(headerRow).toContain('Balance Due')
     expect(headerRow).toContain('Emergency Contact')
@@ -303,9 +306,10 @@ describe('Financial & Backup exports', () => {
     const dataRow = dir.getRow(2)
     expect(dataRow.getCell(1).value).toBe('WF-101')
     expect(dataRow.getCell(2).value).toBe('Aarav Sharma')
-    expect(dataRow.getCell(10).value).toBe(23.5)
-    expect(dataRow.getCell(11).value).toBe('Normal')
-    expect(dataRow.getCell(19).value).toBe(1000)
-    expect(dataRow.getCell(26).value).toBe('Rajesh (+919800001111)')
+    expect(dataRow.getCell(7).value).toBe('2000-06-15')
+    expect(dataRow.getCell(11).value).toBe(23.5)
+    expect(dataRow.getCell(12).value).toBe('Normal')
+    expect(dataRow.getCell(20).value).toBe(1000)
+    expect(dataRow.getCell(27).value).toBe('Rajesh (+919800001111)')
   })
 })

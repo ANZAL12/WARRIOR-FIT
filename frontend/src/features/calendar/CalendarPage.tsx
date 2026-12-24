@@ -11,6 +11,7 @@ import {
   Bell,
   BellOff,
   BellRing,
+  Cake,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -18,6 +19,7 @@ import {
   Clock,
   Edit2,
   Loader2,
+  MessageCircle,
   Plus,
   Smartphone,
   Trash2,
@@ -39,18 +41,22 @@ import { Switch } from '@/components/ui/switch'
 import {
   QUERY_KEYS,
   useCalendarEventsQuery,
+  useGymSettingsQuery,
   useMembersQuery,
   usePermissions,
 } from '@/hooks/useWarriorData'
 import {
+  buildMemberBirthdayMarkersForMonth,
   buildMemberExpiryMarkers,
   buildMonthGridDays,
   CALENDAR_COLOR_STYLES,
   CALENDAR_EVENT_TYPE_LABELS,
   formatEventTimeLabel,
   formatReminderLeadLabel,
+  type MemberBirthdayMarker,
   type MemberExpiryMarker,
 } from '@/lib/domain/calendar'
+import { buildBirthdayWishMessage, buildWhatsAppUrl } from '@/lib/domain/templates'
 import {
   disableDevicePushNotifications,
   enableDevicePushNotifications,
@@ -70,7 +76,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export function CalendarPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { can } = usePermissions()
+  const { isAdmin, can } = usePermissions()
   const canViewMembers = can('can_view_members')
   const canViewMemberDetails = can('can_view_member_details')
 
@@ -79,6 +85,7 @@ export function CalendarPage() {
   const [currentMonth, setCurrentMonth] = useState(() => new Date())
   const [selectedDateStr, setSelectedDateStr] = useState(todayStr)
   const [showExpiries, setShowExpiries] = useState(true)
+  const [showBirthdays, setShowBirthdays] = useState(true)
   const [pushEnv, setPushEnv] = useState(() => getDevicePushEnvironment())
   const [hasPushSub, setHasPushSub] = useState(false)
   const [isUpdatingPush, setIsUpdatingPush] = useState(false)
@@ -95,6 +102,8 @@ export function CalendarPage() {
 
   const eventsQuery = useCalendarEventsQuery()
   const membersQuery = useMembersQuery(false)
+  const settingsQuery = useGymSettingsQuery()
+  const gymName = settingsQuery.data?.gym_name || 'WARRIOR FIT'
 
   const events = useMemo(() => eventsQuery.data ?? [], [eventsQuery.data])
   const members = useMemo(() => membersQuery.data ?? [], [membersQuery.data])
@@ -123,6 +132,17 @@ export function CalendarPage() {
     return map
   }, [members, showExpiries, canViewMembers])
 
+  const birthdayMarkersByDate = useMemo(() => {
+    const map = new Map<string, MemberBirthdayMarker[]>()
+    if (!isAdmin || !showBirthdays) return map
+    for (const marker of buildMemberBirthdayMarkersForMonth(members, currentMonth)) {
+      const list = map.get(marker.date) ?? []
+      list.push(marker)
+      map.set(marker.date, list)
+    }
+    return map
+  }, [members, currentMonth, isAdmin, showBirthdays])
+
   const selectedDayEvents = useMemo(
     () => eventsByDate.get(selectedDateStr) ?? [],
     [eventsByDate, selectedDateStr],
@@ -130,6 +150,10 @@ export function CalendarPage() {
   const selectedDayExpiries = useMemo(
     () => expiryMarkersByDate.get(selectedDateStr) ?? [],
     [expiryMarkersByDate, selectedDateStr],
+  )
+  const selectedDayBirthdays = useMemo(
+    () => birthdayMarkersByDate.get(selectedDateStr) ?? [],
+    [birthdayMarkersByDate, selectedDateStr],
   )
 
   const upcomingReminders = useMemo(
@@ -330,16 +354,32 @@ export function CalendarPage() {
               </Button>
             </div>
 
-            {canViewMembers && (
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="toggle-member-expiries"
-                  checked={showExpiries}
-                  onCheckedChange={setShowExpiries}
-                />
-                <Label htmlFor="toggle-member-expiries" className="text-xs text-muted-foreground">
-                  Show Member Expiries
-                </Label>
+            {(canViewMembers || isAdmin) && (
+              <div className="flex flex-wrap items-center gap-3">
+                {isAdmin && (
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="toggle-member-birthdays"
+                      checked={showBirthdays}
+                      onCheckedChange={setShowBirthdays}
+                    />
+                    <Label htmlFor="toggle-member-birthdays" className="text-xs text-muted-foreground">
+                      Show Birthdays
+                    </Label>
+                  </div>
+                )}
+                {canViewMembers && (
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      id="toggle-member-expiries"
+                      checked={showExpiries}
+                      onCheckedChange={setShowExpiries}
+                    />
+                    <Label htmlFor="toggle-member-expiries" className="text-xs text-muted-foreground">
+                      Show Member Expiries
+                    </Label>
+                  </div>
+                )}
               </div>
             )}
           </CardHeader>
@@ -359,7 +399,8 @@ export function CalendarPage() {
                 const isSelected = dateKey === selectedDateStr
                 const dayEvents = eventsByDate.get(dateKey) ?? []
                 const dayExpiries = expiryMarkersByDate.get(dateKey) ?? []
-                const totalCount = dayEvents.length + dayExpiries.length
+                const dayBirthdays = birthdayMarkersByDate.get(dateKey) ?? []
+                const totalCount = dayEvents.length + dayExpiries.length + dayBirthdays.length
 
                 return (
                   <button
@@ -383,14 +424,26 @@ export function CalendarPage() {
                       >
                         {format(day, 'd')}
                       </span>
-                      {totalCount > 0 && (
-                        <span className="sm:hidden h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      {dayBirthdays.length > 0 ? (
+                        <Cake className="h-3.5 w-3.5 text-rose-500 shrink-0" aria-label="Birthday" />
+                      ) : (
+                        totalCount > 0 && (
+                          <span className="sm:hidden h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        )
                       )}
                     </div>
 
                     {/* Desktop/tablet compact event chips */}
                     <div className="hidden sm:flex flex-col gap-0.5 w-full overflow-hidden">
-                      {dayEvents.slice(0, 2).map((ev) => (
+                      {dayBirthdays.slice(0, 1).map((b) => (
+                        <span
+                          key={b.id}
+                          className="truncate rounded px-1 py-0.5 text-[10px] font-medium leading-tight bg-rose-500/15 text-rose-800 dark:text-rose-200 border-l-2 border-rose-500"
+                        >
+                          B&apos;day: {b.fullName}
+                        </span>
+                      ))}
+                      {dayEvents.slice(0, Math.max(0, 2 - dayBirthdays.slice(0, 1).length)).map((ev) => (
                         <span
                           key={ev.id}
                           className={cn(
@@ -402,15 +455,17 @@ export function CalendarPage() {
                           {ev.title}
                         </span>
                       ))}
-                      {dayEvents.length < 2 &&
-                        dayExpiries.slice(0, 2 - dayEvents.length).map((m) => (
-                          <span
-                            key={m.id}
-                            className="truncate rounded px-1 py-0.5 text-[10px] font-medium leading-tight bg-amber-500/12 text-amber-800 dark:text-amber-300 border-l-2 border-amber-500"
-                          >
-                            {m.kind === 'expiry' ? 'Exp:' : 'Unfrz:'} {m.fullName}
-                          </span>
-                        ))}
+                      {dayBirthdays.slice(0, 1).length + dayEvents.length < 2 &&
+                        dayExpiries
+                          .slice(0, 2 - dayBirthdays.slice(0, 1).length - dayEvents.length)
+                          .map((m) => (
+                            <span
+                              key={m.id}
+                              className="truncate rounded px-1 py-0.5 text-[10px] font-medium leading-tight bg-amber-500/12 text-amber-800 dark:text-amber-300 border-l-2 border-amber-500"
+                            >
+                              {m.kind === 'expiry' ? 'Exp:' : 'Unfrz:'} {m.fullName}
+                            </span>
+                          ))}
                       {totalCount > 2 && (
                         <span className="text-[10px] font-semibold text-muted-foreground pl-1">
                           +{totalCount - 2} more
@@ -421,6 +476,12 @@ export function CalendarPage() {
                     {/* Mobile count indicator */}
                     {totalCount > 0 && (
                       <div className="sm:hidden mt-auto flex flex-wrap gap-0.5">
+                        {dayBirthdays.slice(0, 2).map((b) => (
+                          <span
+                            key={b.id}
+                            className="h-1.5 w-1.5 rounded-full bg-rose-500"
+                          />
+                        ))}
                         {dayEvents.slice(0, 3).map((ev) => (
                           <span
                             key={ev.id}
@@ -443,7 +504,7 @@ export function CalendarPage() {
         </Card>
 
         {/* Right Side: Selected Day Agenda + Upcoming Reminders */}
-        <div className="lg:col-span-4 space-y-4">
+        <div className="lg:col-span-4 space-y-4 min-w-0">
           <Card className="border-border/80 rounded-2xl shadow-xs">
             <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
               <div>
@@ -452,6 +513,9 @@ export function CalendarPage() {
                 </CardTitle>
                 <CardDescription className="text-xs">
                   {selectedDayEvents.length} scheduled item(s)
+                  {selectedDayBirthdays.length > 0
+                    ? ` · ${selectedDayBirthdays.length} birthday(s)`
+                    : ''}
                   {selectedDayExpiries.length > 0
                     ? ` · ${selectedDayExpiries.length} expiry alert(s)`
                     : ''}
@@ -468,7 +532,9 @@ export function CalendarPage() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-2.5">
-              {selectedDayEvents.length === 0 && selectedDayExpiries.length === 0 ? (
+              {selectedDayEvents.length === 0 &&
+              selectedDayExpiries.length === 0 &&
+              selectedDayBirthdays.length === 0 ? (
                 <EmptyState
                   icon={CalendarDays}
                   title="Nothing scheduled"
@@ -586,6 +652,54 @@ export function CalendarPage() {
                             </button>
                           </div>
                         )}
+                      </div>
+                    )
+                  })}
+
+                  {selectedDayBirthdays.map((b) => {
+                    const member = memberById.get(b.memberId)
+                    return (
+                      <div
+                        key={b.id}
+                        className="rounded-xl border border-rose-500/35 bg-rose-500/10 p-2.5 flex items-center justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Cake className="h-4 w-4 text-rose-500 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold truncate">{b.fullName}</p>
+                            <p className="text-[11px] text-rose-800 dark:text-rose-300">
+                              {b.memberCode} &middot;{' '}
+                              {b.turningAge !== null ? `Turns ${b.turningAge}` : 'Birthday'}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {member?.phone_number && (
+                            <Button size="sm" variant="outline" className="h-7 text-[11px]" asChild>
+                              <a
+                                href={buildWhatsAppUrl(
+                                  member.phone_number,
+                                  buildBirthdayWishMessage(member, gymName),
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <MessageCircle className="mr-1 h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                Wish
+                              </a>
+                            </Button>
+                          )}
+                          {canViewMemberDetails && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-[11px]"
+                              onClick={() => navigate(`/warriors/${b.memberId}`)}
+                            >
+                              Profile
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     )
                   })}

@@ -96,6 +96,7 @@ export interface MemberRow {
   blood_group: BloodGroup
   gender: Gender
   age: number | null
+  date_of_birth?: string | null
   height_cm: number | null
   weight_kg: number | null
   batch_timing: string

@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { createZxingVideoDecoder } from '@/lib/barcodeScannerFallback'
 
 interface DetectedBarcode {
   rawValue?: string
@@ -140,6 +141,15 @@ export function BarcodeScannerDialog({
 
     let cancelled = false
     let scanTimer: number | null = null
+    let fallbackDecoder: ReturnType<typeof createZxingVideoDecoder> | null = null
+
+    const handleCodeFound = (code: string) => {
+      if (code && !detectedOnceRef.current && !cancelled) {
+        detectedOnceRef.current = true
+        onDetectedRef.current(code)
+        onOpenChangeRef.current(false)
+      }
+    }
 
     const startCamera = async () => {
       const previousDeviceId =
@@ -166,14 +176,13 @@ export function BarcodeScannerDialog({
           }
         }
 
-        if (!Detector) {
-          setCameraStatus('unsupported')
-          setCameraMessage('Live camera decoding is not supported by this browser.')
-          return
+        const nativeDetector = Detector ? new Detector({ formats }) : null
+        if (!nativeDetector) {
+          // iOS Safari / WebKit browsers lack window.BarcodeDetector; use @zxing/library fallback
+          fallbackDecoder = createZxingVideoDecoder(formats)
         }
 
         setCameraStatus('active')
-        const detector = new Detector({ formats })
 
         scanTimer = window.setInterval(() => {
           const video = videoRef.current
@@ -186,17 +195,18 @@ export function BarcodeScannerDialog({
           ) {
             return
           }
-          void detector
-            .detect(video)
-            .then((barcodes) => {
-              const code = barcodes.find((b) => b.rawValue?.trim())?.rawValue?.trim()
-              if (code && !detectedOnceRef.current && !cancelled) {
-                detectedOnceRef.current = true
-                onDetectedRef.current(code)
-                onOpenChangeRef.current(false)
-              }
-            })
-            .catch(() => undefined)
+          if (nativeDetector) {
+            void nativeDetector
+              .detect(video)
+              .then((barcodes) => {
+                const code = barcodes.find((b) => b.rawValue?.trim())?.rawValue?.trim()
+                if (code) handleCodeFound(code)
+              })
+              .catch(() => undefined)
+          } else if (fallbackDecoder) {
+            const code = fallbackDecoder.decodeVideoFrame(video)
+            if (code) handleCodeFound(code)
+          }
         }, 200)
       } catch (err) {
         if (cancelled) return
@@ -214,6 +224,7 @@ export function BarcodeScannerDialog({
     return () => {
       cancelled = true
       if (scanTimer !== null) window.clearInterval(scanTimer)
+      fallbackDecoder?.dispose()
       if (videoRef.current) videoRef.current.srcObject = null
       streamRef.current?.getTracks().forEach((t) => t.stop())
       streamRef.current = null
