@@ -21,6 +21,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { LoadingState } from '@/components/shared/LoadingState'
 import { MemberAvatar } from '@/components/shared/MemberAvatar'
+import { MemberPhotoLightbox } from '@/components/shared/MemberPhotoLightbox'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Badge } from '@/components/ui/badge'
@@ -76,6 +77,7 @@ export function MemberDetailPage() {
   const [freezeOpen, setFreezeOpen] = useState(false)
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [photoPreviewOpen, setPhotoPreviewOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isCheckingIn, setIsCheckingIn] = useState(false)
 
@@ -227,6 +229,7 @@ export function MemberDetailPage() {
               fullName={member.full_name}
               photoPath={member.photo_path}
               className="h-16 w-16"
+              onClick={member.photo_path ? () => setPhotoPreviewOpen(true) : undefined}
             />
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -574,6 +577,14 @@ export function MemberDetailPage() {
         destructive
         isPending={isDeleting}
         onConfirm={handleDelete}
+      />
+
+      <MemberPhotoLightbox
+        open={photoPreviewOpen}
+        onOpenChange={setPhotoPreviewOpen}
+        fullName={member.full_name}
+        memberCode={member.member_code}
+        photoPath={member.photo_path}
       />
     </div>
   )

@@ -24,6 +24,7 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { ErrorState } from '@/components/shared/ErrorState'
 import { LoadingState } from '@/components/shared/LoadingState'
 import { MemberAvatar } from '@/components/shared/MemberAvatar'
+import { MemberPhotoLightbox } from '@/components/shared/MemberPhotoLightbox'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Badge } from '@/components/ui/badge'
@@ -60,7 +61,7 @@ import {
 } from '@/lib/domain/templates'
 import { checkInMember } from '@/services/attendanceService'
 import { useUiStore } from '@/stores/useUiStore'
-import type { BloodGroup } from '@/types/database'
+import type { BloodGroup, MemberRow } from '@/types/database'
 import { ImportWarriorsDialog } from './ImportWarriorsDialog'
 import { MemberFormDialog } from './MemberFormDialog'
 import { cn } from '@/lib/utils'
@@ -118,6 +119,7 @@ export function WarriorsPage() {
   const [addOpen, setAddOpen] = useState(() => searchParams.get('new') === '1')
   const [importOpen, setImportOpen] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
+  const [previewMember, setPreviewMember] = useState<MemberRow | null>(null)
   const [checkingInId, setCheckingInId] = useState<string | null>(null)
 
   const membersQuery = useMembersQuery(false)
@@ -497,6 +499,14 @@ export function WarriorsPage() {
                         fullName={member.full_name}
                         photoPath={member.photo_path}
                         className="h-11 w-11"
+                        onClick={
+                          member.photo_path
+                            ? (e) => {
+                                e.stopPropagation()
+                                setPreviewMember(member)
+                              }
+                            : undefined
+                        }
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -665,6 +675,16 @@ export function WarriorsPage() {
           await queryClient.invalidateQueries({ queryKey: ['payment_records'] })
           await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.plans })
         }}
+      />
+
+      <MemberPhotoLightbox
+        open={Boolean(previewMember?.photo_path)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setPreviewMember(null)
+        }}
+        fullName={previewMember?.full_name ?? ''}
+        memberCode={previewMember?.member_code}
+        photoPath={previewMember?.photo_path ?? null}
       />
     </div>
   )

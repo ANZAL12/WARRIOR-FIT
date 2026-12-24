@@ -832,11 +832,14 @@ export function MemberFormDialog({
                 Emergency &amp; Notes
               </h3>
               <div className="space-y-1.5">
-                <Label htmlFor="emergency_contact">Emergency Contact</Label>
+                <Label htmlFor="emergency_contact">Emergency Contact Number</Label>
                 <Input
                   id="emergency_contact"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
                   {...form.register('emergency_contact')}
-                  placeholder="Name / Phone"
+                  placeholder="+91 9876543210"
                 />
               </div>
 
@@ -1193,14 +1196,24 @@ export function MemberFormDialog({
       </Dialog>
 
       {/* Full-Screen Photo Preview with Zoom & Pan */}
-      {fullScreenPreview && photoPreviewUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Full screen photo preview"
-          className="fixed inset-0 z-50 flex flex-col bg-black/95 text-white"
+      <Dialog
+        open={Boolean(fullScreenPreview && photoPreviewUrl)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setFullScreenPreview(false)
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="flex flex-col gap-0 w-screen h-[100dvh] max-w-none sm:max-w-none rounded-none border-0 p-0 bg-black/95 text-white overflow-hidden"
         >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Full screen photo preview</DialogTitle>
+            <DialogDescription>
+              Zoom and pan preview of the selected warrior photograph.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
             <span className="text-sm font-medium">Photo Preview ({Math.round(zoom * 100)}%)</span>
             <div className="flex items-center gap-2">
               <Button
@@ -1247,7 +1260,7 @@ export function MemberFormDialog({
           </div>
 
           <div
-            className="flex-1 flex items-center justify-center overflow-hidden cursor-grab active:cursor-grabbing select-none"
+            className="flex-1 min-h-0 flex items-center justify-center overflow-hidden cursor-grab active:cursor-grabbing select-none"
             onPointerDown={(e) => setDragging({ startX: e.clientX - pan.x, startY: e.clientY - pan.y })}
             onPointerMove={(e) => {
               if (!dragging) return
@@ -1256,19 +1269,21 @@ export function MemberFormDialog({
             onPointerUp={() => setDragging(null)}
             onPointerLeave={() => setDragging(null)}
           >
-            <img
-              src={photoPreviewUrl}
-              alt="Full screen warrior preview"
-              draggable={false}
-              style={{
-                transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-                transition: dragging ? 'none' : 'transform 120ms ease',
-              }}
-              className="max-h-[82vh] max-w-[90vw] object-contain"
-            />
+            {photoPreviewUrl && (
+              <img
+                src={photoPreviewUrl}
+                alt="Full screen warrior preview"
+                draggable={false}
+                style={{
+                  transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+                  transition: dragging ? 'none' : 'transform 120ms ease',
+                }}
+                className="max-h-[82vh] max-w-[90vw] object-contain"
+              />
+            )}
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

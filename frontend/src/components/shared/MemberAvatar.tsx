@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { MouseEvent } from 'react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { getOptimizedMemberPhotoUrl, isRemotePhotoUrl } from '@/lib/cloudinary'
 import { getCachedSignedUrl } from '@/lib/signedUrlCache'
@@ -11,7 +12,8 @@ interface MemberAvatarProps {
   photoPath: string | null
   className?: string
   fallbackClassName?: string
-  onClick?: () => void
+  onClick?: (event: MouseEvent<HTMLSpanElement>) => void
+  ariaLabel?: string
 }
 
 export function MemberAvatar({
@@ -20,6 +22,7 @@ export function MemberAvatar({
   className,
   fallbackClassName,
   onClick,
+  ariaLabel,
 }: MemberAvatarProps) {
   const directRemoteUrl = isRemotePhotoUrl(photoPath)
     ? getOptimizedMemberPhotoUrl(photoPath, 'avatar')
@@ -56,10 +59,24 @@ export function MemberAvatar({
 
   return (
     <Avatar
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? (ariaLabel ?? `Enlarge ${fullName} photo`) : undefined}
       onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                e.stopPropagation()
+                onClick(e as unknown as MouseEvent<HTMLSpanElement>)
+              }
+            }
+          : undefined
+      }
       className={cn(
         'border border-border/80 bg-muted shrink-0',
-        onClick && 'cursor-pointer hover:ring-2 hover:ring-primary/40 transition',
+        onClick && 'cursor-zoom-in hover:ring-2 hover:ring-primary/50 transition',
         className,
       )}
     >

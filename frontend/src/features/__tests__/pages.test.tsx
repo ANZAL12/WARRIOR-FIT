@@ -479,7 +479,9 @@ vi.mock('@/services/membersService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/membersService')>()
   return {
     ...actual,
-    getMemberPhotoSignedUrl: vi.fn().mockResolvedValue(null),
+    getMemberPhotoSignedUrl: vi.fn().mockImplementation(async (photoPath: string | null) =>
+      photoPath && /^https?:\/\//i.test(photoPath) ? actual.getMemberPhotoSignedUrl(photoPath) : null,
+    ),
     createMemberWithPayment: vi.fn().mockImplementation(async (payload) => ({
       member: {
         ...mockMembers[0],
@@ -956,6 +958,9 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     const phoneInput = await screen.findByLabelText(/phone number \*/i)
     expect(phoneInput).toHaveAttribute('type', 'tel')
     expect(phoneInput).toHaveAttribute('inputmode', 'tel')
+    const emergencyInput = screen.getByLabelText(/emergency contact/i)
+    expect(emergencyInput).toHaveAttribute('type', 'tel')
+    expect(emergencyInput).toHaveAttribute('inputmode', 'tel')
     expect(screen.getByLabelText(/^age$/i)).toHaveAttribute('inputmode', 'numeric')
 
     const cameraBtn = await screen.findByRole('button', { name: /^camera$/i })
@@ -977,5 +982,26 @@ describe('WARRIOR FIT UI integration across all pages', () => {
       })
     })
     expect(await screen.findByText('Front Camera')).toBeInTheDocument()
+  })
+
+  it('enlarges warrior photo in full-screen lightbox when clicking avatar on Warriors page', async () => {
+    const user = userEvent.setup()
+    mockHooks.membersOverride = [
+      {
+        ...mockMembers[0],
+        photo_path: 'https://res.cloudinary.com/demo-gym/image/upload/v1/aarav.webp',
+      },
+    ]
+
+    renderWithProviders(<WarriorsPage />, ['/warriors'])
+    const avatarTrigger = screen.getByRole('button', { name: /enlarge aarav sharma photo/i })
+    await user.click(avatarTrigger)
+
+    const enlargedImg = await screen.findByAltText('Aarav Sharma enlarged')
+    expect(enlargedImg).toBeInTheDocument()
+    expect(enlargedImg).toHaveAttribute(
+      'src',
+      'https://res.cloudinary.com/demo-gym/image/upload/f_auto,q_auto/v1/aarav.webp',
+    )
   })
 })
