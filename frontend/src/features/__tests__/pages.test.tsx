@@ -1140,7 +1140,9 @@ describe('WARRIOR FIT UI integration across all pages', () => {
 
       await user.click(screen.getByRole('button', { name: /scan qr pass/i }))
       expect(await screen.findByText(/scan digital pass qr code/i)).toBeInTheDocument()
+      expect(screen.getByTestId('scanner-viewfinder').className).toContain('aspect-square')
       expect(screen.queryByLabelText(/usb \/ bluetooth scanner/i)).not.toBeInTheDocument()
+      expect(document.activeElement?.tagName).not.toBe('INPUT')
 
       const { checkInMember } = await import('@/services/attendanceService')
       await waitFor(() => {
@@ -1151,5 +1153,25 @@ describe('WARRIOR FIT UI integration across all pages', () => {
       videoWidthSpy.mockRestore()
       delete (window as unknown as { BarcodeDetector?: unknown }).BarcodeDetector
     }
+  })
+
+  it('does not auto-focus inputs when opening Add Product, Restock, or POS Checkout dialogs', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<StorePage />, ['/store'])
+
+    await user.click(screen.getByRole('button', { name: /add product/i }))
+    expect(await screen.findByLabelText(/barcode \(optional\)/i)).toBeInTheDocument()
+    expect(document.activeElement?.tagName).not.toBe('INPUT')
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }))
+
+    const restockButtons = screen.getAllByRole('button', { name: /restock/i })
+    await user.click(restockButtons[0])
+    expect(await screen.findByLabelText(/add quantity/i)).toBeInTheDocument()
+    expect(document.activeElement?.tagName).not.toBe('INPUT')
+    await user.click(screen.getByRole('button', { name: /^cancel$/i }))
+
+    await user.click(screen.getByRole('button', { name: /new pos sale/i }))
+    expect(await screen.findByLabelText(/search warrior/i)).toBeInTheDocument()
+    expect(document.activeElement?.tagName).not.toBe('INPUT')
   })
 })

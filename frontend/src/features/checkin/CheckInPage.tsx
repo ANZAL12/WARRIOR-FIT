@@ -556,6 +556,7 @@ export function CheckInPage() {
         onOpenChange={setQrScannerOpen}
         onDetected={handleQrPassDetected}
         formats={QR_FORMATS}
+        squareOnly
         title="Scan Digital Pass QR Code"
         description="Point the camera at a warrior's Digital Pass QR code to check in automatically."
       />
