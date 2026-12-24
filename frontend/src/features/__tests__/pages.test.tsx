@@ -1004,4 +1004,78 @@ describe('WARRIOR FIT UI integration across all pages', () => {
       'https://res.cloudinary.com/demo-gym/image/upload/f_auto,q_auto/v1/aarav.webp',
     )
   })
+
+  it('downloads and shares Digital Membership Pass PNG cleanly from Member Detail', async () => {
+    const user = userEvent.setup()
+    const shareMock = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'canShare', {
+      configurable: true,
+      value: vi.fn(() => true),
+    })
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: shareMock,
+    })
+
+    const passCanvasModule = await import('@/lib/digitalPassCanvas')
+    const renderSpy = vi
+      .spyOn(passCanvasModule, 'renderDigitalPassPngBlob')
+      .mockResolvedValue(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }))
+
+    const originalCreateElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation(((tagName: string) => {
+      if (tagName !== 'canvas') return originalCreateElement(tagName)
+      const noop = vi.fn()
+      return {
+        width: 240,
+        height: 240,
+        getContext: () => ({
+          fillStyle: '',
+          fillRect: noop,
+          clearRect: noop,
+          drawImage: noop,
+          createImageData: (w: number, h: number) => ({
+            data: new Uint8ClampedArray(w * h * 4),
+            width: w,
+            height: h,
+          }),
+          putImageData: noop,
+        }),
+        toDataURL: () => 'data:image/png;base64,AA==',
+      } as unknown as HTMLCanvasElement
+    }) as typeof document.createElement)
+
+    const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    if (!URL.createObjectURL) {
+      Object.defineProperty(URL, 'createObjectURL', { writable: true, value: vi.fn(() => 'blob:pass') })
+    } else {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:pass')
+    }
+    if (!URL.revokeObjectURL) {
+      Object.defineProperty(URL, 'revokeObjectURL', { writable: true, value: vi.fn() })
+    }
+
+    try {
+      renderWithProviders(
+        <Routes>
+          <Route path="/warriors/:memberId" element={<MemberDetailPage />} />
+        </Routes>,
+        ['/warriors/m-1'],
+      )
+
+      await user.click(screen.getByRole('button', { name: /digital pass/i }))
+
+      const saveBtn = await screen.findByRole('button', { name: /save image/i })
+      await waitFor(() => expect(saveBtn).toBeEnabled())
+      await user.click(saveBtn)
+      await waitFor(() => expect(anchorClickSpy).toHaveBeenCalled())
+
+      const shareBtn = screen.getByRole('button', { name: /share pass/i })
+      await user.click(shareBtn)
+      await waitFor(() => expect(shareMock).toHaveBeenCalled())
+      expect(renderSpy).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
 })

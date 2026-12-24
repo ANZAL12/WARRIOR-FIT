@@ -19,7 +19,6 @@ import {
   Edit2,
   Loader2,
   Plus,
-  Send,
   Smartphone,
   Trash2,
   User,
@@ -57,7 +56,6 @@ import {
   enableDevicePushNotifications,
   getActivePushSubscription,
   getDevicePushEnvironment,
-  sendTestPushNotification,
 } from '@/lib/pushNotifications'
 import { cn } from '@/lib/utils'
 import {
@@ -84,7 +82,6 @@ export function CalendarPage() {
   const [pushEnv, setPushEnv] = useState(() => getDevicePushEnvironment())
   const [hasPushSub, setHasPushSub] = useState(false)
   const [isUpdatingPush, setIsUpdatingPush] = useState(false)
-  const [isSendingTestPush, setIsSendingTestPush] = useState(false)
 
   useEffect(() => {
     void getActivePushSubscription().then((sub) => setHasPushSub(Boolean(sub)))
@@ -205,22 +202,6 @@ export function CalendarPage() {
     }
   }
 
-  const handleSendTestPush = async () => {
-    setIsSendingTestPush(true)
-    try {
-      const res = await sendTestPushNotification()
-      if (res.sent > 0) {
-        toast.success('Test notification pushed to your device')
-      } else {
-        toast.info('Subscription saved, but no active endpoint acknowledged delivery')
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to send test push notification')
-    } finally {
-      setIsSendingTestPush(false)
-    }
-  }
-
   if (eventsQuery.isLoading) {
     return <LoadingState rows={5} />
   }
@@ -250,19 +231,6 @@ export function CalendarPage() {
                   <BellRing className="h-3.5 w-3.5" />
                   Push Active
                 </Badge>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isSendingTestPush}
-                  onClick={() => void handleSendTestPush()}
-                >
-                  {isSendingTestPush ? (
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Send className="mr-1.5 h-3.5 w-3.5" />
-                  )}
-                  Test Alert
-                </Button>
                 <Button
                   variant="ghost"
                   size="icon"

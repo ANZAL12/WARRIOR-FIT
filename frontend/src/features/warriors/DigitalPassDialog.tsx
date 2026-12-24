@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import html2canvas from 'html2canvas'
+import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { format, parseISO } from 'date-fns'
-import { Download, Share2 } from 'lucide-react'
+import { Download, Loader2, Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { SpartanMark } from '@/components/brand/WarriorLogo'
 import { MemberAvatar } from '@/components/shared/MemberAvatar'
@@ -15,7 +14,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useGymLogoUrlQuery } from '@/hooks/useWarriorData'
+import { renderDigitalPassPngBlob } from '@/lib/digitalPassCanvas'
 import { calculateMembershipStatus } from '@/lib/domain/calculations'
+import { triggerBlobDownload } from '@/lib/domain/exports'
+import { getMemberPhotoSignedUrl } from '@/services/membersService'
 import type { MemberRow } from '@/types/database'
 
 interface DigitalPassDialogProps {
@@ -33,14 +36,16 @@ export function DigitalPassDialog({
   planName,
   gymName = 'WARRIOR FIT',
 }: DigitalPassDialogProps) {
-  const passRef = useRef<HTMLDivElement>(null)
+  const gymLogoQuery = useGymLogoUrlQuery()
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
   const [isExporting, setIsExporting] = useState(false)
 
   const statusSummary = calculateMembershipStatus(member)
 
   useEffect(() => {
     if (!open) return
+    let active = true
     const payload = JSON.stringify({
       app: 'WARRIOR_FIT',
       id: member.id,
@@ -48,35 +53,52 @@ export function DigitalPassDialog({
       name: member.full_name,
     })
     void QRCode.toDataURL(payload, {
-      width: 220,
+      width: 240,
       margin: 1,
       color: { dark: '#09090B', light: '#FFFFFF' },
     })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(''))
-  }, [open, member.id, member.member_code, member.full_name])
+      .then((url) => {
+        if (active) setQrDataUrl(url)
+      })
+      .catch(() => {
+        if (active) setQrDataUrl('')
+      })
 
-  const renderPassCanvas = async () => {
-    if (!passRef.current) throw new Error('Pass element unavailable')
-    return html2canvas(passRef.current, {
-      scale: 2,
-      backgroundColor: '#09090B',
-      useCORS: true,
+    if (member.photo_path) {
+      void getMemberPhotoSignedUrl(member.photo_path)
+        .then((url) => {
+          if (active) setAvatarUrl(url)
+        })
+        .catch(() => {
+          if (active) setAvatarUrl(null)
+        })
+    } else {
+      setAvatarUrl(null)
+    }
+
+    return () => {
+      active = false
+    }
+  }, [open, member.id, member.member_code, member.full_name, member.photo_path])
+
+  const buildPassBlob = async () =>
+    renderDigitalPassPngBlob({
+      member,
+      planName,
+      gymName,
+      qrDataUrl,
+      avatarUrl,
+      logoUrl: gymLogoQuery.data ?? null,
     })
-  }
 
   const handleDownload = async () => {
     setIsExporting(true)
     try {
-      const canvas = await renderPassCanvas()
-      const url = canvas.toDataURL('image/png')
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${member.member_code}-pass.png`
-      a.click()
+      const blob = await buildPassBlob()
+      triggerBlobDownload(blob, `${member.member_code}-pass.png`)
       toast.success('Digital pass downloaded')
-    } catch {
-      toast.error('Failed to export pass image')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to export pass image')
     } finally {
       setIsExporting(false)
     }
@@ -85,25 +107,31 @@ export function DigitalPassDialog({
   const handleShare = async () => {
     setIsExporting(true)
     try {
-      const canvas = await renderPassCanvas()
-      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-      if (!blob) throw new Error('Unable to generate pass image')
-      const file = new File([blob], `${member.member_code}-pass.png`, { type: 'image/png' })
+      const blob = await buildPassBlob()
+      const filename = `${member.member_code}-pass.png`
+      const file = new File([blob], filename, { type: 'image/png' })
 
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          title: `${gymName} Pass — ${member.full_name}`,
-          text: `${member.full_name} (${member.member_code}) Digital Membership Pass`,
-          files: [file],
-        })
-        toast.success('Digital pass shared')
-      } else {
-        await handleDownload()
+      if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({
+            title: `${gymName} Pass — ${member.full_name}`,
+            text: `${member.full_name} (${member.member_code}) Digital Membership Pass`,
+            files: [file],
+          })
+          toast.success('Digital pass shared')
+          return
+        } catch (shareErr) {
+          if (shareErr instanceof Error && shareErr.name === 'AbortError') {
+            return
+          }
+          // Fall through to clean download if Web Share file handoff fails
+        }
       }
+
+      triggerBlobDownload(blob, filename)
+      toast.info('Direct file share unavailable here — saved pass image instead')
     } catch (err) {
-      if (!(err instanceof Error && err.name === 'AbortError')) {
-        toast.error('Unable to share pass; downloaded instead')
-      }
+      toast.error(err instanceof Error ? err.message : 'Unable to share digital pass')
     } finally {
       setIsExporting(false)
     }
@@ -119,10 +147,7 @@ export function DigitalPassDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div
-          ref={passRef}
-          className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-50 space-y-4"
-        >
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-50 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <SpartanMark className="h-7 w-7" />
@@ -177,12 +202,20 @@ export function DigitalPassDialog({
         </div>
 
         <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={handleDownload} disabled={isExporting}>
-            <Download className="mr-1.5 h-4 w-4" />
+          <Button variant="outline" onClick={handleDownload} disabled={isExporting || !qrDataUrl}>
+            {isExporting ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-1.5 h-4 w-4" />
+            )}
             Save Image
           </Button>
-          <Button onClick={handleShare} disabled={isExporting}>
-            <Share2 className="mr-1.5 h-4 w-4" />
+          <Button onClick={handleShare} disabled={isExporting || !qrDataUrl}>
+            {isExporting ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : (
+              <Share2 className="mr-1.5 h-4 w-4" />
+            )}
             Share Pass
           </Button>
         </div>
