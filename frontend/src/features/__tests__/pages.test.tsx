@@ -515,6 +515,9 @@ beforeAll(() => {
   }
 
   window.scrollTo = vi.fn()
+  if (typeof HTMLMediaElement !== 'undefined') {
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined)
+  }
 })
 
 afterEach(() => {
@@ -960,17 +963,19 @@ describe('WARRIOR FIT UI integration across all pages', () => {
 
     await waitFor(() => {
       expect(getUserMediaMock).toHaveBeenCalledWith({
-        video: { facingMode: { ideal: 'environment' } },
+        video: { facingMode: { exact: 'environment' } },
       })
     })
+    expect(await screen.findByText('Back Camera')).toBeInTheDocument()
 
     const switchBtn = await screen.findByRole('button', { name: /use front camera/i })
     await user.click(switchBtn)
 
     await waitFor(() => {
       expect(getUserMediaMock).toHaveBeenCalledWith({
-        video: { facingMode: { ideal: 'user' } },
+        video: { facingMode: { exact: 'user' } },
       })
     })
+    expect(await screen.findByText('Front Camera')).toBeInTheDocument()
   })
 })

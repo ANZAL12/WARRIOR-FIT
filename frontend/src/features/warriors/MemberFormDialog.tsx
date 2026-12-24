@@ -38,6 +38,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { isCloudinaryConfigured } from '@/lib/cloudinary'
 import { compressImageForUpload, formatBytes } from '@/lib/imageCompression'
 import { calculateBalanceDue, calculateBmi, formatCurrency } from '@/lib/domain/calculations'
+import { cn } from '@/lib/utils'
 import {
   calculateExpiryDate,
   getJoiningDateFromPreset,
@@ -163,6 +164,8 @@ export function MemberFormDialog({
   const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false)
   const [cameraOpen, setCameraOpen] = useState(false)
   const [cameraFacingMode, setCameraFacingMode] = useState<'environment' | 'user'>('environment')
+  const [isSwitchingCamera, setIsSwitchingCamera] = useState(false)
+  const [cameraStreamVersion, setCameraStreamVersion] = useState(0)
   const [cameraError, setCameraError] = useState<string | null>(null)
   const [fullScreenPreview, setFullScreenPreview] = useState(false)
   const [zoom, setZoom] = useState(1)
@@ -211,6 +214,7 @@ export function MemberFormDialog({
     setCameraError(null)
     setCameraOpen(false)
     setCameraFacingMode('environment')
+    setIsSwitchingCamera(false)
 
     if (member) {
       form.reset({
@@ -266,7 +270,27 @@ export function MemberFormDialog({
     }
   }, [open, member, activePlans, defaultPlan?.id, form])
 
-  // Stop camera stream cleanly on close/unmount
+  // Attach active camera stream whenever the full-screen viewfinder opens or switches lenses
+  useEffect(() => {
+    if (!cameraOpen || !streamRef.current) return
+    const attach = () => {
+      const video = videoRef.current
+      if (!video || !streamRef.current) return
+      if (video.srcObject !== streamRef.current) {
+        video.srcObject = streamRef.current
+      }
+      try {
+        void Promise.resolve(video.play?.()).catch(() => undefined)
+      } catch {
+        // Ignore playback errors on restricted environments
+      }
+    }
+    attach()
+    const raf = window.requestAnimationFrame(attach)
+    return () => window.cancelAnimationFrame(raf)
+  }, [cameraOpen, cameraStreamVersion])
+
+  // Stop camera stream cleanly on unmount
   useEffect(() => {
     return () => {
       streamRef.current?.getTracks().forEach((t) => t.stop())
@@ -339,40 +363,83 @@ export function MemberFormDialog({
     void applyOptimizedPhoto(file)
   }
 
+  const requestCameraStream = async (
+    mode: 'environment' | 'user',
+    previousDeviceId: string | null,
+  ): Promise<MediaStream> => {
+    // 1. Try exact facingMode first so mobile browsers actually switch lenses
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { exact: mode } },
+      })
+    } catch {
+      // Continue to device enumeration / ideal fallbacks
+    }
+
+    // 2. Enumerate video inputs to pick front vs back camera by label or different deviceId
+    if (typeof navigator.mediaDevices.enumerateDevices === 'function') {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices()
+        const videoInputs = devices.filter((d) => d.kind === 'videoinput')
+        const pattern =
+          mode === 'user'
+            ? /front|user|facetime|selfie|integrated/i
+            : /back|rear|environment/i
+        const matched =
+          videoInputs.find((d) => pattern.test(d.label) && d.deviceId !== previousDeviceId) ??
+          videoInputs.find((d) => pattern.test(d.label)) ??
+          (previousDeviceId ? videoInputs.find((d) => d.deviceId !== previousDeviceId) : undefined)
+
+        if (matched?.deviceId) {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: matched.deviceId } },
+          })
+        }
+      } catch {
+        // Fall through to ideal constraint
+      }
+    }
+
+    // 3. Ideal facingMode fallback, then generic video
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: mode } },
+      })
+    } catch {
+      return navigator.mediaDevices.getUserMedia({ video: true })
+    }
+  }
+
   const startCamera = async (mode: 'environment' | 'user' = 'environment') => {
     setCameraError(null)
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError('Camera capture is not supported in this browser.')
       return
     }
+    const previousDeviceId =
+      streamRef.current?.getVideoTracks?.()[0]?.getSettings?.().deviceId ?? null
+    setIsSwitchingCamera(true)
+    if (videoRef.current) videoRef.current.srcObject = null
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
     try {
-      let stream: MediaStream
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: mode } },
-        })
-      } catch {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true })
-      }
+      const stream = await requestCameraStream(mode, previousDeviceId)
       streamRef.current = stream
       setCameraFacingMode(mode)
       setCameraOpen(true)
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream
-        }
-      }, 50)
+      setCameraStreamVersion((v) => v + 1)
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : 'Camera permission denied or device unavailable'
       setCameraError(msg)
       toast.error(`Camera unavailable: ${msg}`)
+    } finally {
+      setIsSwitchingCamera(false)
     }
   }
 
   const stopCamera = () => {
+    if (videoRef.current) videoRef.current.srcObject = null
     streamRef.current?.getTracks().forEach((t) => t.stop())
     streamRef.current = null
     setCameraOpen(false)
@@ -615,41 +682,6 @@ export function MemberFormDialog({
                   <code className="font-mono">VITE_CLOUDINARY_UPLOAD_PRESET</code> to{' '}
                   <code className="font-mono">frontend/.env</code>.
                 </p>
-              )}
-
-              {cameraOpen && (
-                <div className="space-y-2 rounded-lg border border-border bg-black p-2">
-                  <video
-                    ref={videoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="w-full max-h-56 rounded object-cover"
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        void startCamera(
-                          cameraFacingMode === 'environment' ? 'user' : 'environment',
-                        )
-                      }
-                    >
-                      <SwitchCamera className="mr-1.5 h-3.5 w-3.5" />
-                      {cameraFacingMode === 'environment' ? 'Use Front Camera' : 'Use Back Camera'}
-                    </Button>
-                    <div className="flex gap-2 ml-auto">
-                      <Button type="button" variant="outline" size="sm" onClick={stopCamera}>
-                        Cancel
-                      </Button>
-                      <Button type="button" size="sm" onClick={capturePhoto}>
-                        Capture Snapshot
-                      </Button>
-                    </div>
-                  </div>
-                </div>
               )}
             </div>
 
@@ -1066,6 +1098,97 @@ export function MemberFormDialog({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Full-Screen Camera Viewfinder */}
+      <Dialog
+        open={cameraOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) stopCamera()
+        }}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="flex flex-col gap-0 w-screen h-[100dvh] max-w-none sm:max-w-none rounded-none border-0 p-0 bg-black text-white overflow-hidden"
+        >
+          <DialogHeader className="sr-only">
+            <DialogTitle>Camera Photo Capture</DialogTitle>
+            <DialogDescription>
+              Full-screen camera preview to take a warrior photograph.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center justify-between px-4 py-3 bg-black/80 border-b border-zinc-800 shrink-0">
+            <span className="text-sm font-medium">
+              {cameraFacingMode === 'environment' ? 'Back Camera' : 'Front Camera'}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={isSwitchingCamera}
+                onClick={() =>
+                  void startCamera(
+                    cameraFacingMode === 'environment' ? 'user' : 'environment',
+                  )
+                }
+              >
+                {isSwitchingCamera ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <SwitchCamera className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                {cameraFacingMode === 'environment' ? 'Use Front Camera' : 'Use Back Camera'}
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="text-white hover:bg-zinc-800"
+                onClick={stopCamera}
+                aria-label="Close camera"
+              >
+                <X className="h-5 w-5" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="relative flex-1 min-h-0 flex items-center justify-center bg-black overflow-hidden">
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              muted
+              className={cn(
+                'h-full w-full object-contain',
+                cameraFacingMode === 'user' && '-scale-x-100',
+              )}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-4 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-black/85 border-t border-zinc-800 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700 bg-zinc-900 text-white hover:bg-zinc-800 hover:text-white"
+              onClick={stopCamera}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="lg"
+              disabled={isSwitchingCamera}
+              onClick={capturePhoto}
+              className="rounded-full px-6"
+            >
+              <Camera className="mr-2 h-4 w-4" />
+              Capture Snapshot
+            </Button>
+            <div className="w-16 hidden sm:block" />
+          </div>
         </DialogContent>
       </Dialog>
 
