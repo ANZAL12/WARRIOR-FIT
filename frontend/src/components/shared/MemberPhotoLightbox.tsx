@@ -68,14 +68,14 @@ export function MemberPhotoLightbox({
     <Dialog open={open && Boolean(photoPath)} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="flex flex-col gap-0 w-screen h-[100dvh] max-w-none sm:max-w-none rounded-none border-0 p-0 bg-black/95 text-white overflow-hidden"
+        className="flex flex-col gap-0 w-screen h-[100dvh] max-w-none max-h-none sm:max-w-none rounded-none border-0 p-0 bg-black/95 text-white overflow-hidden"
       >
         <DialogHeader className="sr-only">
           <DialogTitle>{fullName} photo preview</DialogTitle>
           <DialogDescription>Enlarged photograph of {fullName}.</DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-zinc-800 shrink-0">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] border-b border-zinc-800 shrink-0">
           <div className="min-w-0">
             <p className="text-sm font-semibold truncate">{fullName}</p>
             <p className="text-[11px] text-zinc-400 font-mono">
@@ -128,7 +128,7 @@ export function MemberPhotoLightbox({
         </div>
 
         <div
-          className="flex-1 min-h-0 flex items-center justify-center overflow-hidden cursor-grab active:cursor-grabbing select-none"
+          className="flex-1 min-h-0 flex items-center justify-center overflow-hidden pb-[env(safe-area-inset-bottom)] cursor-grab active:cursor-grabbing select-none"
           onPointerDown={(e) => setDragging({ startX: e.clientX - pan.x, startY: e.clientY - pan.y })}
           onPointerMove={(e) => {
             if (!dragging) return

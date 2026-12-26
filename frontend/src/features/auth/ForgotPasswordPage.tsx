@@ -42,7 +42,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-background px-4 py-6 sm:px-6">
+    <div className="min-h-screen flex flex-col justify-between bg-background px-4 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:px-6">
       <div className="flex items-center justify-between max-w-5xl w-full mx-auto">
         <WarriorLogo />
         <ThemeToggle />

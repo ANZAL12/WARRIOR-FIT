@@ -74,6 +74,15 @@ function AppBootstrap() {
     <Toaster
       theme={resolvedTheme}
       position="top-right"
+      offset={{
+        top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+        right: 'calc(env(safe-area-inset-right, 0px) + 12px)',
+      }}
+      mobileOffset={{
+        top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+        right: 'calc(env(safe-area-inset-right, 0px) + 12px)',
+        left: 'calc(env(safe-area-inset-left, 0px) + 12px)',
+      }}
       richColors
       closeButton
       toastOptions={{

@@ -8,6 +8,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
+import { TopHeader } from '@/components/layout/TopHeader'
 import { AccountsPage } from '@/features/accounts/AccountsPage'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -1285,5 +1286,19 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     expect(waLink).toHaveAttribute('href', expect.stringContaining('https://wa.me/919811110101'))
     expect(waLink).toHaveAttribute('href', expect.stringContaining('RENEWED'))
     expect(waLink).toHaveAttribute('href', expect.stringContaining('Valid%20Till'))
+  })
+
+  it('applies iPhone notch and home-indicator safe-area padding on TopHeader and MobileBottomNav', () => {
+    renderWithProviders(
+      <>
+        <TopHeader />
+        <MobileBottomNav />
+      </>,
+      ['/'],
+    )
+    const header = document.querySelector('header')
+    expect(header?.className).toContain('pt-[env(safe-area-inset-top)]')
+    const nav = screen.getByRole('navigation', { name: /mobile navigation/i })
+    expect(nav.className).toContain('pb-[env(safe-area-inset-bottom)]')
   })
 })

@@ -97,7 +97,8 @@ export function TopHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 w-full max-w-full min-w-0 items-center gap-3 overflow-x-clip border-b border-border/80 bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/85 lg:px-6">
+    <header className="sticky top-0 z-20 w-full max-w-full min-w-0 overflow-x-clip border-b border-border/80 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/85 pt-[env(safe-area-inset-top)] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:pl-[max(1.5rem,env(safe-area-inset-left))] lg:pr-[max(1.5rem,env(safe-area-inset-right))]">
+      <div className="flex h-16 w-full items-center gap-3 min-w-0">
       {/* Mobile compact brand */}
       <div className="flex items-center md:hidden min-w-0">
         <NavLink to="/" className="flex items-center min-w-0">
@@ -284,6 +285,7 @@ export function TopHeader() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      </div>
       </div>
     </header>
   )

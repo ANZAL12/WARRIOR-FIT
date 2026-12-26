@@ -1086,7 +1086,7 @@ export function MemberFormDialog({
       >
         <DialogContent
           showCloseButton={false}
-          className="flex flex-col gap-0 w-screen h-[100dvh] max-w-none sm:max-w-none rounded-none border-0 p-0 bg-black text-white overflow-hidden"
+          className="flex flex-col gap-0 w-screen h-[100dvh] max-w-none max-h-none sm:max-w-none rounded-none border-0 p-0 bg-black text-white overflow-hidden"
         >
           <DialogHeader className="sr-only">
             <DialogTitle>Camera Photo Capture</DialogTitle>
@@ -1095,7 +1095,7 @@ export function MemberFormDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex items-center justify-between px-4 py-3 bg-black/80 border-b border-zinc-800 shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] bg-black/80 border-b border-zinc-800 shrink-0">
             <span className="text-sm font-medium">
               {cameraFacingMode === 'environment' ? 'Back Camera' : 'Front Camera'}
             </span>
@@ -1177,7 +1177,7 @@ export function MemberFormDialog({
       >
         <DialogContent
           showCloseButton={false}
-          className="flex flex-col gap-0 w-screen h-[100dvh] max-w-none sm:max-w-none rounded-none border-0 p-0 bg-black/95 text-white overflow-hidden"
+          className="flex flex-col gap-0 w-screen h-[100dvh] max-w-none max-h-none sm:max-w-none rounded-none border-0 p-0 bg-black/95 text-white overflow-hidden"
         >
           <DialogHeader className="sr-only">
             <DialogTitle>Full screen photo preview</DialogTitle>
@@ -1186,7 +1186,7 @@ export function MemberFormDialog({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 shrink-0">
+          <div className="flex items-center justify-between px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] border-b border-zinc-800 shrink-0">
             <span className="text-sm font-medium">Photo Preview ({Math.round(zoom * 100)}%)</span>
             <div className="flex items-center gap-2">
               <Button
@@ -1233,7 +1233,7 @@ export function MemberFormDialog({
           </div>
 
           <div
-            className="flex-1 min-h-0 flex items-center justify-center overflow-hidden cursor-grab active:cursor-grabbing select-none"
+            className="flex-1 min-h-0 flex items-center justify-center overflow-hidden pb-[env(safe-area-inset-bottom)] cursor-grab active:cursor-grabbing select-none"
             onPointerDown={(e) => setDragging({ startX: e.clientX - pan.x, startY: e.clientY - pan.y })}
             onPointerMove={(e) => {
               if (!dragging) return
