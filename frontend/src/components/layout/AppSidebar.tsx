@@ -30,8 +30,10 @@ export function AppSidebar() {
     <aside
       aria-label="Primary navigation"
       className={cn(
-        'hidden md:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200',
-        sidebarCollapsed ? 'w-[88px]' : 'w-64',
+        'hidden md:flex flex-col fixed inset-y-0 left-0 z-30 border-r border-sidebar-border bg-sidebar text-sidebar-foreground pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] transition-[width] duration-200',
+        sidebarCollapsed
+          ? 'w-[calc(88px+env(safe-area-inset-left))]'
+          : 'w-[calc(16rem+env(safe-area-inset-left))]',
       )}
     >
       {/* Brand header */}

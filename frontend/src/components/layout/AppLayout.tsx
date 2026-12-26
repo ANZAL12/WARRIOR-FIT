@@ -13,7 +13,9 @@ export function AppLayout() {
     <div
       className={cn(
         'min-h-screen w-full max-w-full flex flex-col bg-background text-foreground overflow-x-clip transition-[padding] duration-200',
-        sidebarCollapsed ? 'md:pl-[88px]' : 'md:pl-64',
+        sidebarCollapsed
+          ? 'md:pl-[calc(88px+env(safe-area-inset-left))]'
+          : 'md:pl-[calc(16rem+env(safe-area-inset-left))]',
       )}
     >
       <AppSidebar />
