@@ -9,15 +9,13 @@ import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute'
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage'
+import { OverviewPage } from '@/features/overview/OverviewPage'
 import { queryClient } from '@/lib/queryClient'
 import { useRealtimeAndOfflineSync } from '@/hooks/useWarriorData'
 import { useAuthStore } from '@/stores/useAuthStore'
 import { useThemeStore } from '@/stores/useThemeStore'
 import { useUiStore } from '@/stores/useUiStore'
 
-const OverviewPage = lazy(() =>
-  import('@/features/overview/OverviewPage').then((m) => ({ default: m.OverviewPage })),
-)
 const WarriorsPage = lazy(() =>
   import('@/features/warriors/WarriorsPage').then((m) => ({ default: m.WarriorsPage })),
 )
@@ -44,6 +42,28 @@ function AppBootstrap() {
   const { resolvedTheme, syncResolvedTheme } = useThemeStore()
   const setOnline = useUiStore((s) => s.setOnline)
   const initializeAuth = useAuthStore((s) => s.initialize)
+  const user = useAuthStore((s) => s.user)
+
+  useEffect(() => {
+    if (!user) return
+    const prefetchSecondaryTabs = () => {
+      void import('@/features/warriors/WarriorsPage')
+      void import('@/features/checkin/CheckInPage')
+      void import('@/features/store/StorePage')
+      void import('@/features/calendar/CalendarPage')
+      void import('@/features/settings/SettingsPage')
+    }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+      cancelIdleCallback?: (id: number) => void
+    }
+    if (typeof win.requestIdleCallback === 'function') {
+      const idleId = win.requestIdleCallback(prefetchSecondaryTabs, { timeout: 1500 })
+      return () => win.cancelIdleCallback?.(idleId)
+    }
+    const timer = window.setTimeout(prefetchSecondaryTabs, 600)
+    return () => window.clearTimeout(timer)
+  }, [user])
 
   useEffect(() => {
     syncResolvedTheme()
@@ -105,14 +125,7 @@ export function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route element={<AppLayout />}>
-                <Route
-                  path="/"
-                  element={
-                    <Suspense fallback={<LoadingState rows={4} />}>
-                      <OverviewPage />
-                    </Suspense>
-                  }
-                />
+                <Route path="/" element={<OverviewPage />} />
                 <Route
                   path="/warriors"
                   element={

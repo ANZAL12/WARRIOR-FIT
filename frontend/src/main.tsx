@@ -10,6 +10,16 @@ import { applyThemeToDocument, useThemeStore } from './stores/useThemeStore'
 // Apply persisted theme synchronously before first paint to avoid flash
 applyThemeToDocument(useThemeStore.getState().theme)
 
+// Warm TLS connection to Supabase origin early on mobile launches
+const supabaseUrlEnv = import.meta.env.VITE_SUPABASE_URL?.trim()
+if (supabaseUrlEnv && /^https?:\/\//i.test(supabaseUrlEnv)) {
+  const preconnect = document.createElement('link')
+  preconnect.rel = 'preconnect'
+  preconnect.href = new URL(supabaseUrlEnv).origin
+  preconnect.crossOrigin = 'anonymous'
+  document.head.appendChild(preconnect)
+}
+
 // Enable persistent user-scoped system query cache and start auth + cache hydration immediately
 setupQueryCachePersistence(queryClient, () => useAuthStore.getState().user?.id ?? null)
 void useAuthStore.getState().initialize()

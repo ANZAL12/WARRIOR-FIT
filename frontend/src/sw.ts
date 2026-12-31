@@ -6,7 +6,7 @@ import {
   precacheAndRoute,
 } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { CacheFirst } from 'workbox-strategies'
+import { CacheFirst, StaleWhileRevalidate } from 'workbox-strategies'
 import { ExpirationPlugin } from 'workbox-expiration'
 
 interface SWExtendableEvent extends Event {
@@ -64,15 +64,42 @@ registerRoute(
   }),
 )
 
-// Cache Google Fonts stylesheets and font files
+// Cache Google Fonts stylesheets (stale-while-revalidate) & font binaries (cache-first)
 registerRoute(
-  ({ url }) => /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i.test(url.href),
+  ({ url }) => url.origin === 'https://fonts.googleapis.com',
+  new StaleWhileRevalidate({
+    cacheName: 'google-fonts-stylesheets',
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 6,
+        maxAgeSeconds: 60 * 60 * 24 * 30,
+      }),
+    ],
+  }),
+)
+
+registerRoute(
+  ({ url }) => url.origin === 'https://fonts.gstatic.com',
   new CacheFirst({
     cacheName: 'google-fonts-cache',
     plugins: [
       new ExpirationPlugin({
-        maxEntries: 10,
+        maxEntries: 12,
         maxAgeSeconds: 60 * 60 * 24 * 365,
+      }),
+    ],
+  }),
+)
+
+// Cache uploaded Cloudinary member & gym photos for instant mobile PWA repeat renders
+registerRoute(
+  ({ url }) => url.origin === 'https://res.cloudinary.com',
+  new StaleWhileRevalidate({
+    cacheName: 'cloudinary-media-cache',
+    plugins: [
+      new ExpirationPlugin({
+        maxEntries: 150,
+        maxAgeSeconds: 60 * 60 * 24 * 30,
       }),
     ],
   }),

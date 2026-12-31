@@ -7,11 +7,53 @@ import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 import type { ProfileRow } from '@/types/database'
 
 const PROFILE_CACHE_KEY = 'warrior-fit-profile-cache-v1'
+const AUTH_SESSION_STORAGE_KEY = 'warrior-fit-auth'
 
 interface CachedProfileEnvelope {
   userId: string
   profile: ProfileRow
   savedAt: number
+}
+
+export interface BootstrapAuthState {
+  user: User | null
+  session: Session | null
+  profile: ProfileRow | null
+  isInitialized: boolean
+}
+
+/**
+ * Reads persisted Supabase session + active profile + query cache synchronously
+ * before the first React paint so installed mobile PWAs skip the splash screen delay.
+ */
+export function readBootstrapAuthState(): BootstrapAuthState {
+  if (typeof window === 'undefined' || !isSupabaseConfigured) {
+    return { user: null, session: null, profile: null, isInitialized: false }
+  }
+  try {
+    const rawSession = window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY)
+    if (!rawSession) {
+      return { user: null, session: null, profile: null, isInitialized: false }
+    }
+    const parsedSession = JSON.parse(rawSession) as Session | null
+    const userId = parsedSession?.user?.id
+    if (!userId || !parsedSession?.access_token) {
+      return { user: null, session: null, profile: null, isInitialized: false }
+    }
+    const cachedProfile = readCachedProfile(userId)
+    if (!cachedProfile) {
+      return { user: null, session: null, profile: null, isInitialized: false }
+    }
+    hydrateQueryCacheForUser(queryClient, userId)
+    return {
+      user: parsedSession.user,
+      session: parsedSession,
+      profile: cachedProfile,
+      isInitialized: true,
+    }
+  } catch {
+    return { user: null, session: null, profile: null, isInitialized: false }
+  }
 }
 
 function readCachedProfile(userId: string): ProfileRow | null {
@@ -87,22 +129,26 @@ async function fetchUserProfile(userId: string): Promise<ProfileRow | null> {
 }
 
 let authSubscriptionActive = false
+let sessionVerifiedOnBoot = false
 let initializePromise: Promise<void> | null = null
 
+const bootstrapAuth = readBootstrapAuthState()
+
 export const useAuthStore = create<AuthState>((set, get) => ({
-  user: null,
-  session: null,
-  profile: null,
+  user: bootstrapAuth.user,
+  session: bootstrapAuth.session,
+  profile: bootstrapAuth.profile,
   isLoading: false,
-  isInitialized: false,
+  isInitialized: bootstrapAuth.isInitialized,
   error: null,
 
   initialize: async () => {
-    if (get().isInitialized) return
+    if (sessionVerifiedOnBoot && get().isInitialized) return
     if (initializePromise) return initializePromise
 
     initializePromise = (async () => {
       if (!isSupabaseConfigured) {
+        sessionVerifiedOnBoot = true
         set({
           user: null,
           session: null,
@@ -114,14 +160,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return
       }
 
-      set({ isLoading: true, error: null })
+      const hadOptimisticUser = Boolean(get().user && get().isInitialized)
+      if (!hadOptimisticUser) {
+        set({ isLoading: true, error: null })
+      }
       try {
         const {
           data: { session },
           error,
         } = await supabase.auth.getSession()
 
-        if (error) throw error
+        if (error) {
+          // Keep cached offline PWA session alive when network refresh fails
+          if (hadOptimisticUser && typeof navigator !== 'undefined' && !navigator.onLine) {
+            return
+          }
+          throw error
+        }
 
         let profile: ProfileRow | null = null
         if (session?.user) {
@@ -229,12 +284,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             })
           })
         }
+        sessionVerifiedOnBoot = true
       } catch (err) {
-        set({
-          isLoading: false,
-          isInitialized: true,
-          error: err instanceof Error ? err.message : 'Failed to initialize session',
-        })
+        if (hadOptimisticUser) {
+          set({ isLoading: false, isInitialized: true })
+        } else {
+          set({
+            isLoading: false,
+            isInitialized: true,
+            error: err instanceof Error ? err.message : 'Failed to initialize session',
+          })
+        }
       } finally {
         initializePromise = null
       }
