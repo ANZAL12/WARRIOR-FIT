@@ -47,7 +47,7 @@ export interface ImportParseOptions {
   plans: MembershipPlanRow[]
   existingMembers: Pick<MemberRow, 'id' | 'member_code' | 'full_name' | 'phone_number' | 'archived_at'>[]
   defaultPlanId: string | null
-  defaultBloodGroup: BloodGroup
+  defaultBloodGroup: BloodGroup | null
   defaultGender: Gender
   defaultPaymentMethod: PaymentMethod
   defaultStartDate: string
@@ -540,7 +540,7 @@ export function validateWarriorImportRows(
       errors.push(`Invalid email "${emailRaw}"`)
     }
 
-    let bloodGroup: BloodGroup = options.defaultBloodGroup
+    let bloodGroup: BloodGroup | null = options.defaultBloodGroup
     if (bloodRaw) {
       const normalized = normalizeBloodGroup(bloodRaw)
       if (normalized) {
@@ -828,7 +828,7 @@ export async function buildWarriorImportTemplateWorkbook(
   guideSheet.addRows([
     { field: 'Full Name *', details: 'Required. Minimum 2 characters.' },
     { field: 'Phone Number *', details: 'Required. Minimum 7 digits (include country code if preferred).' },
-    { field: 'Blood Group', details: `Optional (defaults to selected fallback). Valid: ${VALID_BLOOD_GROUPS.join(', ')}` },
+    { field: 'Blood Group', details: `Optional (left blank unless fallback selected). Valid: ${VALID_BLOOD_GROUPS.join(', ')}` },
     { field: 'Gender', details: `Optional (defaults to selected fallback). Valid: ${VALID_GENDERS.join(', ')}` },
     { field: 'Dates', details: 'Accepted formats: YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, or native Excel Date cells.' },
     { field: 'Payment Method', details: `Required when Paid Amount > 0 (defaults to UPI). Valid: ${VALID_PAYMENT_METHODS.join(', ')}` },

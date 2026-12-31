@@ -131,7 +131,7 @@ export function CheckInPage() {
         m.full_name,
         m.member_code,
         canViewMemberDetails ? m.phone_number : '',
-        m.blood_group,
+        m.blood_group ?? '',
       ]
         .join(' ')
         .toLowerCase()
@@ -404,7 +404,8 @@ export function CheckInPage() {
                             <StatusBadge status={summary.status} />
                           </div>
                           <p className="text-xs font-mono text-muted-foreground">
-                            {member.member_code} &middot; {member.blood_group}
+                            {member.member_code}
+                            {member.blood_group ? ` · ${member.blood_group}` : ''}
                           </p>
                           {isFrozen && (
                             <p className="text-[11px] text-cyan-600 dark:text-cyan-400 flex items-center gap-1">

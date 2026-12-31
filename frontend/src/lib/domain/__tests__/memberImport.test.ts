@@ -247,5 +247,17 @@ describe('Warrior Excel/CSV import domain logic', () => {
       paid_amount: 1000,
       payment_method: 'UPI',
     })
+
+    const blankBloodValidated = validateWarriorImportRows(sheet.rows, mapping, {
+      plans,
+      existingMembers,
+      defaultPlanId: 'plan-qtr',
+      defaultBloodGroup: null,
+      defaultGender: 'Male',
+      defaultPaymentMethod: 'UPI',
+      defaultStartDate: '2026-12-23',
+      skipDuplicates: true,
+    })
+    expect(blankBloodValidated[2]?.payload?.blood_group).toBeNull()
   })
 })

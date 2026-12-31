@@ -55,40 +55,6 @@ export function RecordPaymentDialog({
   onSuccess,
 }: RecordPaymentDialogProps) {
   const balanceDue = calculateBalanceDue(Number(member.total_fee), Number(member.paid_amount))
-  const [amount, setAmount] = useState(String(balanceDue || ''))
-  const [method, setMethod] = useState<PaymentMethod>('UPI')
-  const [notes, setNotes] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const numAmount = Number(amount)
-    if (!Number.isFinite(numAmount) || numAmount <= 0) {
-      toast.error('Enter a valid payment amount greater than zero')
-      return
-    }
-    if (numAmount > balanceDue) {
-      toast.error(`Payment cannot exceed balance due (${formatCurrency(balanceDue, currencySymbol)})`)
-      return
-    }
-
-    setIsSubmitting(true)
-    try {
-      const { payment } = await recordMemberPayment({
-        memberId: member.id,
-        amount: numAmount,
-        paymentMethod: method,
-        notes,
-      })
-      toast.success(`Payment recorded — Receipt ${payment.receipt_number}`)
-      await onSuccess()
-      onOpenChange(false)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to record payment')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -103,59 +69,201 @@ export function RecordPaymentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="pay-amount">Amount ({currencySymbol})</Label>
-            <Input
-              id="pay-amount"
-              type="number"
-              min="1"
-              max={balanceDue}
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label>Payment Method</Label>
-            <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethod)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PAYMENT_METHODS.map((m) => (
-                  <SelectItem key={m} value={m}>
-                    {m}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="pay-notes">Receipt Notes (optional)</Label>
-            <Textarea
-              id="pay-notes"
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g., Balance settlement"
-            />
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting || balanceDue <= 0}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Payment
-            </Button>
-          </DialogFooter>
-        </form>
+        <RecordPaymentForm
+          key={open ? `${member.id}-${balanceDue}` : 'closed'}
+          memberId={member.id}
+          balanceDue={balanceDue}
+          currencySymbol={currencySymbol}
+          onClose={() => onOpenChange(false)}
+          onSuccess={onSuccess}
+        />
       </DialogContent>
     </Dialog>
+  )
+}
+
+interface RecordPaymentFormProps {
+  memberId: string
+  balanceDue: number
+  currencySymbol: string
+  onClose: () => void
+  onSuccess: () => Promise<void>
+}
+
+function RecordPaymentForm({
+  memberId,
+  balanceDue,
+  currencySymbol,
+  onClose,
+  onSuccess,
+}: RecordPaymentFormProps) {
+  const [discount, setDiscount] = useState('0')
+  const [amountOverride, setAmountOverride] = useState<string | null>(null)
+  const [method, setMethod] = useState<PaymentMethod>('UPI')
+  const [notes, setNotes] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  const parsedDiscount = discount.trim() === '' ? 0 : Number(discount)
+  const validDiscount = Number.isFinite(parsedDiscount) && parsedDiscount >= 0 ? parsedDiscount : 0
+  const netPayable = Math.max(0, Number((balanceDue - validDiscount).toFixed(2)))
+  const amountValue = amountOverride ?? String(netPayable)
+  const parsedAmount = amountValue.trim() === '' ? 0 : Number(amountValue)
+  const validAmount = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? parsedAmount : 0
+  const remainingDue = Math.max(0, Number((netPayable - validAmount).toFixed(2)))
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!Number.isFinite(parsedDiscount) || parsedDiscount < 0) {
+      toast.error('Enter a valid discount amount (0 or greater)')
+      return
+    }
+    if (parsedDiscount > balanceDue) {
+      toast.error(
+        `Discount cannot exceed balance due (${formatCurrency(balanceDue, currencySymbol)})`,
+      )
+      return
+    }
+    if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
+      toast.error('Enter a valid payment amount (0 or greater)')
+      return
+    }
+    if (parsedAmount === 0 && parsedDiscount === 0) {
+      toast.error('Enter a payment amount or discount greater than zero')
+      return
+    }
+    if (parsedAmount + parsedDiscount > balanceDue) {
+      toast.error(
+        `Payment plus discount cannot exceed balance due (${formatCurrency(balanceDue, currencySymbol)})`,
+      )
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const { payment } = await recordMemberPayment({
+        memberId,
+        amount: parsedAmount,
+        discountAmount: parsedDiscount,
+        paymentMethod: parsedAmount > 0 ? method : null,
+        notes,
+      })
+      if (payment) {
+        toast.success(
+          parsedDiscount > 0
+            ? `Payment recorded (${formatCurrency(parsedDiscount, currencySymbol)} discount) — Receipt ${payment.receipt_number}`
+            : `Payment recorded — Receipt ${payment.receipt_number}`,
+        )
+      } else {
+        toast.success(
+          `Discount of ${formatCurrency(parsedDiscount, currencySymbol)} applied — balance cleared`,
+        )
+      }
+      await onSuccess()
+      onClose()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to record payment')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="pay-discount">Discount ({currencySymbol})</Label>
+          <Input
+            id="pay-discount"
+            type="number"
+            min="0"
+            max={balanceDue}
+            step="0.01"
+            value={discount}
+            onChange={(e) => {
+              setDiscount(e.target.value)
+              setAmountOverride(null)
+            }}
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="pay-amount">Amount ({currencySymbol})</Label>
+          <Input
+            id="pay-amount"
+            type="number"
+            min="0"
+            max={netPayable}
+            step="0.01"
+            value={amountValue}
+            onChange={(e) => setAmountOverride(e.target.value)}
+          />
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs space-y-1">
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span>Net payable after discount</span>
+          <span className="font-semibold text-foreground tabular-nums">
+            {formatCurrency(netPayable, currencySymbol)}
+          </span>
+        </div>
+        {validDiscount > 0 && (
+          <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
+            <span>Discount applied</span>
+            <span className="font-medium tabular-nums">
+              &minus;{formatCurrency(validDiscount, currencySymbol)}
+            </span>
+          </div>
+        )}
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span>Remaining due after save</span>
+          <span className="font-medium text-foreground tabular-nums">
+            {formatCurrency(remainingDue, currencySymbol)}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label>Payment Method</Label>
+        <Select
+          value={method}
+          onValueChange={(v) => setMethod(v as PaymentMethod)}
+          disabled={validAmount <= 0}
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PAYMENT_METHODS.map((m) => (
+              <SelectItem key={m} value={m}>
+                {m}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="pay-notes">Receipt Notes (optional)</Label>
+        <Textarea
+          id="pay-notes"
+          rows={2}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="e.g., Balance settlement"
+        />
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={isSubmitting || balanceDue <= 0}>
+          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {validAmount === 0 && validDiscount > 0 ? 'Apply Discount' : 'Save Payment'}
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }
 

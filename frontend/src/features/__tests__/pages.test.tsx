@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format } from 'date-fns'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -504,6 +504,28 @@ vi.mock('@/services/membersService', async (importOriginal) => {
         paid_amount: payload.paidNow,
       },
       payment: null,
+    })),
+    recordMemberPayment: vi.fn().mockImplementation(async (payload) => ({
+      member: {
+        ...mockMembers[1],
+        id: payload.memberId,
+        total_fee: Math.max(0, Number(mockMembers[1].total_fee) - (payload.discountAmount ?? 0)),
+        paid_amount: Number(mockMembers[1].paid_amount) + payload.amount,
+      },
+      payment:
+        payload.amount > 0
+          ? {
+              id: 'pay-new',
+              member_id: payload.memberId,
+              amount: payload.amount,
+              payment_date: new Date().toISOString(),
+              payment_method: payload.paymentMethod ?? 'UPI',
+              receipt_number: 'WF-RCP-999',
+              notes: payload.notes ?? null,
+              idempotency_key: null,
+              created_at: new Date().toISOString(),
+            }
+          : null,
     })),
   }
 })
@@ -1046,6 +1068,42 @@ describe('WARRIOR FIT UI integration across all pages', () => {
       'src',
       'https://res.cloudinary.com/demo-gym/image/upload/f_auto,q_auto/v1/aarav.webp',
     )
+
+    const stage = screen.getByTestId('photo-lightbox-stage')
+    expect(stage).toHaveClass('touch-none')
+    vi.spyOn(stage, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      width: 400,
+      height: 400,
+      right: 400,
+      bottom: 400,
+      toJSON: () => ({}),
+    })
+
+    // Pinch out (two fingers spreading from 100px apart to 200px apart) -> 200%
+    fireEvent.pointerDown(stage, { pointerId: 1, pointerType: 'touch', clientX: 150, clientY: 200 })
+    fireEvent.pointerDown(stage, { pointerId: 2, pointerType: 'touch', clientX: 250, clientY: 200 })
+    fireEvent.pointerMove(stage, { pointerId: 1, pointerType: 'touch', clientX: 100, clientY: 200 })
+    fireEvent.pointerMove(stage, { pointerId: 2, pointerType: 'touch', clientX: 300, clientY: 200 })
+
+    expect(await screen.findByText(/200%/)).toBeInTheDocument()
+
+    // Lift second finger and drag with one finger
+    fireEvent.pointerUp(stage, { pointerId: 2, pointerType: 'touch', clientX: 300, clientY: 200 })
+    fireEvent.pointerMove(stage, { pointerId: 1, pointerType: 'touch', clientX: 140, clientY: 230 })
+    expect(enlargedImg.style.transform).toContain('translate(40px, 30px)')
+    expect(enlargedImg.style.transform).toContain('scale(2)')
+
+    // Add second finger back and pinch in (200px apart down to 100px apart) -> 100% centered
+    fireEvent.pointerDown(stage, { pointerId: 3, pointerType: 'touch', clientX: 340, clientY: 230 })
+    fireEvent.pointerMove(stage, { pointerId: 1, pointerType: 'touch', clientX: 190, clientY: 230 })
+    fireEvent.pointerMove(stage, { pointerId: 3, pointerType: 'touch', clientX: 290, clientY: 230 })
+
+    expect(await screen.findByText(/100%/)).toBeInTheDocument()
+    expect(enlargedImg.style.transform).toContain('translate(0px, 0px) scale(1)')
   })
 
   it('downloads and shares Digital Membership Pass PNG cleanly from Member Detail', async () => {
@@ -1239,6 +1297,7 @@ describe('WARRIOR FIT UI integration across all pages', () => {
       expect(createMemberWithPayment).toHaveBeenCalledWith(
         expect.objectContaining({
           full_name: 'Rohan Kapoor',
+          blood_group: null,
           date_of_birth: dobStr,
           age: 25,
         }),
@@ -1300,5 +1359,43 @@ describe('WARRIOR FIT UI integration across all pages', () => {
     expect(header?.className).toContain('pt-[env(safe-area-inset-top)]')
     const nav = screen.getByRole('navigation', { name: /mobile navigation/i })
     expect(nav.className).toContain('pb-[env(safe-area-inset-bottom)]')
+  })
+
+  it('applies discount in due payment dialog and auto-adjusts payable amount', async () => {
+    const user = userEvent.setup()
+    mockHooks.role = 'admin'
+
+    renderWithProviders(<AccountsPage />, ['/accounts'])
+    await user.click(screen.getByRole('tab', { name: /dues/i }))
+
+    const payBtns = await screen.findAllByRole('button', { name: /^pay$/i })
+    await user.click(payBtns[0]!)
+
+    // Priya Nair (mockMembers[1]) has total_fee 4500, paid_amount 3000 -> due 1500
+    const discountInput = await screen.findByLabelText(/discount/i)
+    const amountInput = screen.getByLabelText(/^amount/i) as HTMLInputElement
+    expect(amountInput.value).toBe('1500')
+
+    await user.clear(discountInput)
+    await user.type(discountInput, '1500')
+    expect(amountInput.value).toBe('0')
+    expect(screen.getByRole('button', { name: /apply discount/i })).toBeInTheDocument()
+
+    await user.clear(discountInput)
+    await user.type(discountInput, '300')
+    expect(amountInput.value).toBe('1200')
+
+    await user.click(screen.getByRole('button', { name: /save payment/i }))
+    const { recordMemberPayment } = await import('@/services/membersService')
+    await waitFor(() => {
+      expect(recordMemberPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          memberId: mockMembers[1].id,
+          amount: 1200,
+          discountAmount: 300,
+          paymentMethod: 'UPI',
+        }),
+      )
+    })
   })
 })

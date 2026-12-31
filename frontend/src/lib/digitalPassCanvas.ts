@@ -303,7 +303,7 @@ export async function renderDigitalPassPngBlob(
   const maxDetailW = boxW - qrBoxSize - 76
   const details: Array<[string, string]> = [
     ['Valid Until:', format(parseISO(member.end_date), 'dd MMM yyyy')],
-    ['Blood Group:', member.blood_group],
+    ['Blood Group:', member.blood_group || '—'],
     ['Phone:', member.phone_number],
   ]
 

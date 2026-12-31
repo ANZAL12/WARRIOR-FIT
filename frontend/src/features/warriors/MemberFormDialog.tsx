@@ -62,6 +62,7 @@ import type {
 } from '@/types/database'
 
 const BLOOD_GROUPS: BloodGroup[] = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
+const UNSELECTED_BLOOD_GROUP = '__none__'
 const GENDERS: Gender[] = ['Male', 'Female', 'Other']
 const PAYMENT_METHODS: PaymentMethod[] = ['Cash', 'UPI', 'Card', 'Bank Transfer']
 
@@ -103,7 +104,7 @@ const memberFormSchema = z
       .string()
       .trim()
       .refine((v) => v === '' || z.string().email().safeParse(v).success, 'Invalid email'),
-    blood_group: z.enum(['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']),
+    blood_group: z.enum(['', 'A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']),
     gender: z.enum(['Male', 'Female', 'Other']),
     date_of_birth: optionalDobSchema,
     height_cm: optionalPositiveNumber,
@@ -186,7 +187,7 @@ export function MemberFormDialog({
       full_name: '',
       phone_number: '',
       email: '',
-      blood_group: 'O+',
+      blood_group: '',
       gender: 'Male',
       date_of_birth: '',
       height_cm: '',
@@ -225,7 +226,7 @@ export function MemberFormDialog({
         full_name: member.full_name,
         phone_number: member.phone_number,
         email: member.email ?? '',
-        blood_group: member.blood_group,
+        blood_group: member.blood_group ?? '',
         gender: member.gender,
         date_of_birth: member.date_of_birth ?? '',
         height_cm: member.height_cm ? String(member.height_cm) : '',
@@ -254,7 +255,7 @@ export function MemberFormDialog({
         full_name: '',
         phone_number: '',
         email: '',
-        blood_group: 'O+',
+        blood_group: '',
         gender: 'Male',
         date_of_birth: '',
         height_cm: '',
@@ -456,7 +457,7 @@ export function MemberFormDialog({
           phone_number: values.phone_number,
           email: values.email || null,
           photo_path: nextPhotoPath,
-          blood_group: values.blood_group,
+          blood_group: values.blood_group ? (values.blood_group as BloodGroup) : null,
           gender: values.gender,
           date_of_birth: values.date_of_birth || null,
           age: values.date_of_birth
@@ -494,7 +495,7 @@ export function MemberFormDialog({
           phone_number: values.phone_number,
           email: values.email || null,
           photo_path: nextPhotoPath,
-          blood_group: values.blood_group,
+          blood_group: values.blood_group ? (values.blood_group as BloodGroup) : null,
           gender: values.gender,
           date_of_birth: values.date_of_birth || null,
           age: values.date_of_birth ? calculateAgeFromDob(values.date_of_birth) : null,
@@ -687,17 +688,45 @@ export function MemberFormDialog({
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label>Blood Group</Label>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="date_of_birth">Date of Birth</Label>
+                    {derivedAgeFromDob !== null && (
+                      <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                        {derivedAgeFromDob} yrs
+                      </span>
+                    )}
+                  </div>
+                  <Input
+                    id="date_of_birth"
+                    type="date"
+                    max={todayStr}
+                    {...form.register('date_of_birth')}
+                  />
+                  {form.formState.errors.date_of_birth && (
+                    <p className="text-xs text-destructive">
+                      {form.formState.errors.date_of_birth.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="blood_group">Blood Group</Label>
                     <Select
-                      value={form.watch('blood_group')}
-                      onValueChange={(v) => form.setValue('blood_group', v as BloodGroup)}
+                      value={form.watch('blood_group') || UNSELECTED_BLOOD_GROUP}
+                      onValueChange={(v) =>
+                        form.setValue(
+                          'blood_group',
+                          v === UNSELECTED_BLOOD_GROUP ? '' : (v as BloodGroup),
+                        )
+                      }
                     >
-                      <SelectTrigger>
-                        <SelectValue />
+                      <SelectTrigger id="blood_group" className="w-full min-w-0">
+                        <SelectValue placeholder="Blank" />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value={UNSELECTED_BLOOD_GROUP}>Blank (None)</SelectItem>
                         {BLOOD_GROUPS.map((bg) => (
                           <SelectItem key={bg} value={bg}>
                             {bg}
@@ -707,13 +736,13 @@ export function MemberFormDialog({
                     </Select>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <Label>Gender</Label>
+                  <div className="min-w-0 space-y-1.5">
+                    <Label htmlFor="gender">Gender</Label>
                     <Select
                       value={form.watch('gender')}
                       onValueChange={(v) => form.setValue('gender', v as Gender)}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="gender" className="w-full min-w-0">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -725,31 +754,9 @@ export function MemberFormDialog({
                       </SelectContent>
                     </Select>
                   </div>
-
-                  <div className="col-span-2 sm:col-span-1 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <Label htmlFor="date_of_birth">Date of Birth</Label>
-                      {derivedAgeFromDob !== null && (
-                        <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                          {derivedAgeFromDob} yrs
-                        </span>
-                      )}
-                    </div>
-                    <Input
-                      id="date_of_birth"
-                      type="date"
-                      max={todayStr}
-                      {...form.register('date_of_birth')}
-                    />
-                    {form.formState.errors.date_of_birth && (
-                      <p className="text-xs text-destructive">
-                        {form.formState.errors.date_of_birth.message}
-                      </p>
-                    )}
-                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="height_cm">Height (cm)</Label>
                     <Input
@@ -784,7 +791,7 @@ export function MemberFormDialog({
                   </div>
                 </div>
 
-                <div className="flex items-end">
+                <div className="sm:col-span-2 flex items-end">
                   <div className="w-full rounded-lg border border-border bg-muted/40 px-3 py-2 flex items-center justify-between">
                     <span className="text-xs text-muted-foreground">Live BMI</span>
                     {liveBmi ? (

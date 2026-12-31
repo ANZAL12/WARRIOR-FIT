@@ -185,7 +185,7 @@ export function WarriorsPage() {
           canViewMemberDetails ? member.phone_number : '',
           member.member_code,
           planName,
-          member.blood_group,
+          member.blood_group ?? '',
         ]
           .join(' ')
           .toLowerCase()
@@ -513,9 +513,11 @@ export function WarriorsPage() {
                           <h3 className="font-semibold text-sm text-foreground truncate">
                             {member.full_name}
                           </h3>
-                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                            {member.blood_group}
-                          </Badge>
+                          {member.blood_group ? (
+                            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                              {member.blood_group}
+                            </Badge>
+                          ) : null}
                         </div>
                         <p className="text-xs font-mono text-muted-foreground">
                           {member.member_code}

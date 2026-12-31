@@ -195,7 +195,7 @@ export function DigitalPassDialog({
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-wider text-zinc-400">Blood Group</p>
-                <p className="font-medium text-zinc-100 mt-0.5">{member.blood_group}</p>
+                <p className="font-medium text-zinc-100 mt-0.5">{member.blood_group || '—'}</p>
               </div>
               <div className="min-w-0">
                 <p className="text-[10px] uppercase tracking-wider text-zinc-400">Phone</p>

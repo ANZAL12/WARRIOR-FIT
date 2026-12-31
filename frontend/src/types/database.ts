@@ -93,7 +93,7 @@ export interface MemberRow {
   phone_number: string
   email: string | null
   photo_path: string | null
-  blood_group: BloodGroup
+  blood_group: BloodGroup | null
   gender: Gender
   age: number | null
   date_of_birth?: string | null

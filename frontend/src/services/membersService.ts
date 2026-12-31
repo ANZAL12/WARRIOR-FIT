@@ -111,7 +111,7 @@ export interface CreateMemberPayload {
   phone_number: string
   email: string | null
   photo_path: string | null
-  blood_group: BloodGroup
+  blood_group: BloodGroup | null
   gender: Gender
   age: number | null
   date_of_birth?: string | null
@@ -138,7 +138,7 @@ export async function createMemberWithPayment(
   const { data, error } = await supabase.rpc('rpc_create_member_with_payment', {
     p_full_name: payload.full_name,
     p_phone_number: payload.phone_number,
-    p_blood_group: payload.blood_group,
+    p_blood_group: payload.blood_group ?? null,
     p_gender: payload.gender,
     p_start_date: payload.start_date,
     p_end_date: payload.end_date,
@@ -227,21 +227,25 @@ export async function archiveOrDeleteMember(
 export async function recordMemberPayment(params: {
   memberId: string
   amount: number
-  paymentMethod: PaymentMethod
+  discountAmount?: number
+  paymentMethod: PaymentMethod | null
   notes?: string
   idempotencyKey?: string
-}): Promise<{ member: MemberRow; payment: PaymentRecordRow }> {
+}): Promise<{ member: MemberRow; payment: PaymentRecordRow | null }> {
   const { data, error } = await supabase.rpc('rpc_record_member_payment', {
     p_member_id: params.memberId,
     p_amount: params.amount,
     p_payment_method: params.paymentMethod,
     p_notes: params.notes ?? null,
     p_idempotency_key: params.idempotencyKey ?? crypto.randomUUID(),
+    p_discount_amount: params.discountAmount ?? 0,
   })
   if (error) throw new Error(error.message)
-  const result = data as { member: MemberRow; payment: PaymentRecordRow }
+  const result = data as { member: MemberRow; payment: PaymentRecordRow | null }
   await localDb.members.put(result.member)
-  await localDb.paymentRecords.put(result.payment)
+  if (result.payment) {
+    await localDb.paymentRecords.put(result.payment)
+  }
   return result
 }
 

@@ -237,7 +237,7 @@ export function MemberDetailPage() {
                   {member.member_code}
                 </span>
                 <StatusBadge status={statusSummary.status} />
-                <Badge variant="secondary">{member.blood_group}</Badge>
+                {member.blood_group ? <Badge variant="secondary">{member.blood_group}</Badge> : null}
               </div>
               <p className="text-xs text-muted-foreground">
                 {member.gender}

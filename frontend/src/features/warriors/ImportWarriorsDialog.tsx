@@ -95,7 +95,7 @@ export function ImportWarriorsDialog({
   const [mappingExpanded, setMappingExpanded] = useState(false)
 
   const [defaultPlanId, setDefaultPlanId] = useState<string>(() => fallbackPlans[0]?.id ?? 'none')
-  const [defaultBloodGroup, setDefaultBloodGroup] = useState<BloodGroup>('O+')
+  const [defaultBloodGroup, setDefaultBloodGroup] = useState<BloodGroup | 'none'>('none')
   const [defaultGender, setDefaultGender] = useState<Gender>('Male')
   const [defaultPaymentMethod, setDefaultPaymentMethod] = useState<PaymentMethod>('UPI')
   const [defaultStartDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
@@ -122,7 +122,7 @@ export function ImportWarriorsDialog({
       plans,
       existingMembers,
       defaultPlanId: effectiveDefaultPlanId,
-      defaultBloodGroup,
+      defaultBloodGroup: defaultBloodGroup === 'none' ? null : defaultBloodGroup,
       defaultGender,
       defaultPaymentMethod,
       defaultStartDate,
@@ -443,13 +443,14 @@ export function ImportWarriorsDialog({
                     <Label className="text-xs text-muted-foreground">Fallback Blood Group</Label>
                     <Select
                       value={defaultBloodGroup}
-                      onValueChange={(v) => setDefaultBloodGroup(v as BloodGroup)}
+                      onValueChange={(v) => setDefaultBloodGroup(v as BloodGroup | 'none')}
                       disabled={isImporting}
                     >
                       <SelectTrigger className="h-8 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="none">Leave Blank</SelectItem>
                         {BLOOD_GROUPS.map((bg) => (
                           <SelectItem key={bg} value={bg}>
                             {bg}
@@ -651,7 +652,8 @@ export function ImportWarriorsDialog({
                             <div>{row.rawName}</div>
                             {row.payload && (
                               <div className="text-[11px] text-muted-foreground">
-                                {row.payload.blood_group} · {row.payload.gender}
+                                {row.payload.blood_group ? `${row.payload.blood_group} · ` : ''}
+                                {row.payload.gender}
                               </div>
                             )}
                           </td>
